@@ -74,7 +74,7 @@ byname('J2','SIG','RF_B'); byname('J2','GND','GND')
 P=[('C1','22uF 6.3V X5R 0603','VSYS','GND'),('C2','22uF 6.3V X5R 0603','3V3','GND'),('C3','10uF 6.3V X5R 0402','3V3','GND'),('C4','0.1uF','3V3','GND'),
  ('C5','0.1uF','3V3','GND'),('C6','0.1uF','3V3','GND'),('C7','1uF','3V3','GND'),('C8','0.1uF','3V3','GND'),('C9','1uF','EN','GND'),
  ('R1','10k','EN','3V3'),('R2','10k','IO0','3V3'),('R3','0R','RF_A','RF_B'),('C10','DNP','RF_A','GND'),('C11','DNP','RF_B','GND'),
- ('C12','4.7uF 10V X5R 0402','VBUS','GND'),('C13','4.7uF 6.3V X5R 0402','VSYS','GND'),('R4','27k 1%','CHG_PROG','GND'),('R5','1k','VBUS','CHG_LED_A'),('D1','LED amber 0402','CHG_LED_A','CHG_STAT'),
+ ('C12','4.7uF 10V X5R 0402','VBUS','GND'),('C13','4.7uF 6.3V X5R 0402','VSYS','GND'),('R4','13.7k 1%','CHG_PROG','GND'),('R5','1k','VBUS','CHG_LED_A'),('D1','LED amber 0402','CHG_LED_A','CHG_STAT'),
  ('R6','1M 1%','VSYS','VBAT_SENSE'),('R7','1M 1%','VBAT_SENSE','GND'),('C14','0.1uF','VBAT_SENSE','GND'),
  ('C15','1uF','3V3','GND'),('C16','1uF','CAM_2V8','GND'),('R8','100k','CAM_PWR_EN','GND'),('FB1','ferrite 120R@100MHz 0402','CAM_2V8','CAM_AVDD'),
  ('C17','1uF','CAM_AVDD','GND'),('C18','0.1uF','CAM_AVDD','GND'),('C19','0.1uF','CAM_2V8','GND'),('C20','1uF','3V3','GND'),
