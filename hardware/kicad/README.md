@@ -19,6 +19,7 @@ kicad-cli pcb drc totem_board_v1.kicad_pcb
 | Design rules check | No errors. 2 cosmetic silkscreen overlaps. 186 connections not yet routed |
 | Antenna path U1 pin 1 → R3 → J2 | 4.85 mm in straight lines (limit 5 mm): route it directly |
 | Routing | **Not done yet** |
+| Pictures and 3D model | `renders/board_top.png`, `board_bottom.png`, `board_angle.png`, `totem_board_v1.step` |
 
 Front: U1, J2 (antenna), U2 (3.3 V), U3 (charger), U6 (amplifier), MK1 (microphone, with its 0.5 mm sound hole), SW3 pads, passives.
 Back: J1 (camera, cable leaves over the long edge), U4 and U5 (camera supplies), camera passives,
