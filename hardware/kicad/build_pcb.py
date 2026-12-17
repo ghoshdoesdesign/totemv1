@@ -1,0 +1,331 @@
+"""Build the Totem v1 board (KiCad 9) from the netlist that design.py writes.
+
+    /usr/bin/python3 build_pcb.py            # writes totem_board_v1.kicad_pcb
+
+Connectivity comes only from ../totem_board_v1_netlist.csv; this script decides
+footprints, the outline, the layer stack and part placement. Parts sit on both
+sides: the camera connector J1, the camera regulators and camera passives on the
+back, everything else on the front. Tracks are not routed yet.
+"""
+import csv, math, os, re, sys
+import pcbnew
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HW = os.path.dirname(HERE)
+KF = '/usr/share/kicad/footprints/'
+ESP = os.path.join(HW, 'lib', 'Espressif.pretty')
+MM = pcbnew.FromMM
+
+# ---------- outline (mm) ----------
+L = float(os.environ.get('BOARD_LEN', '25.0'))   # main board length
+W = 11.0                                          # main board width
+TAIL = 16.0                                       # snap-off USB tail length
+GAP = 0.8                                         # routed slot width between board and tail
+BRIDGE = (3.5, 7.5)                               # y range of the bridge that carries tracks across the slot
+EDGE = 0.25                                       # courtyard to board edge
+
+# ---------- footprints ----------
+FP = {
+    'U1': (ESP, 'LGA-56-1EP_7x7mm_P0.4mm_EP4x4mm'),
+    'U2': (KF + 'Package_TO_SOT_SMD.pretty', 'SOT-23-5'),
+    'U3': (KF + 'Package_TO_SOT_SMD.pretty', 'SOT-23-5'),
+    'U4': (KF + 'Package_TO_SOT_SMD.pretty', 'SOT-23-5'),
+    'U5': (KF + 'Package_TO_SOT_SMD.pretty', 'SOT-23-5'),
+    'U6': (KF + 'Package_DFN_QFN.pretty', 'TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm'),
+    'MK1': (KF + 'Sensor_Audio.pretty', 'Knowles_LGA-5_3.5x2.65mm'),
+    'J1': (KF + 'Connector_FFC-FPC.pretty', 'Hirose_FH12-24S-0.5SH_1x24-1MP_P0.50mm_Horizontal'),
+    'J2': (KF + 'Connector_Coaxial.pretty', 'U.FL_Hirose_U.FL-R-SMT-1_Vertical'),
+    'J3': (KF + 'Connector_USB.pretty', 'USB_C_Receptacle_HCTL_HC-TYPE-C-16P-01A'),
+    'SW1': (KF + 'Button_Switch_SMD.pretty', 'SW_Push_1P1T-SH_NO_CK_KMR2xxG'),
+    'SW2': (KF + 'Button_Switch_SMD.pretty', 'SW_Push_1P1T-SH_NO_CK_KMR2xxG'),
+}
+def passive_fp(ref, value):
+    if ref.startswith('R'): return (KF + 'Resistor_SMD.pretty', 'R_0402_1005Metric')
+    if ref.startswith('D'): return (KF + 'LED_SMD.pretty', 'LED_0402_1005Metric')
+    if ref.startswith('FB'): return (KF + 'Inductor_SMD.pretty', 'L_0402_1005Metric')
+    if ref.startswith('C'):
+        return (KF + 'Capacitor_SMD.pretty', 'C_0603_1608Metric' if '0603' in value else 'C_0402_1005Metric')
+    return None
+
+# netlist pin -> footprint pad, where they differ
+USBC = {'GND': ['A1', 'A12', 'B1', 'B12'], 'VBUS': ['A4', 'A9', 'B4', 'B9'], 'CC1': ['A5'], 'CC2': ['B5'],
+        'DP1': ['A6'], 'DN1': ['A7'], 'DP2': ['B6'], 'DN2': ['B7'], 'SBU1': ['A8'], 'SBU2': ['B8'], 'SHIELD': ['S1']}
+def pads_for(ref, pin):
+    if ref == 'J3': return USBC[pin]
+    if ref == 'J2' and pin == '3': return ['2']          # both U.FL ground pads are numbered 2
+    if ref.startswith('D'): return [{'1': '2', '2': '1'}[pin]]   # netlist pin 1 = anode; KiCad LED pad 2 = anode
+    return [pin]
+
+# copper-only pads (no part): (width, height) mm
+PADSIZE = {'BAT+': (1.6, 1.2), 'BAT-': (1.6, 1.2), 'SPK+': (1.2, 1.0), 'SPK-': (1.2, 1.0), 'TOUCH': (1.2, 1.0),
+           'CHG+': (1.6, 1.2), 'CHG-': (1.6, 1.2)}
+TP = 0.9  # test pad diameter
+
+# ---------- fixed placement: ref -> (x, y, rotation deg, side) ; x along length from the antenna end ----------
+FIXED = {
+    'J2': (2.58, 8.20, 180, 'F'),     # antenna connector in the bottom-left corner
+    'U1': (8.85, 5.50, 90, 'F'),      # pin 1 (RF) at the bottom-left, next to J2
+    'R3': (5.55, 10.25, 180, 'F'),      # 0R antenna link between U1 pin 1 and J2 (path under 5 mm)
+    'J1': (9.35, 5.19, 0, 'B'),      # cable leaves over the y = 0 long edge
+    'U4': (L - 2.6, 2.33, 90, 'B'),
+    'U5': (L - 2.6, 6.45, 90, 'B'),
+    # tail (x > L + GAP)
+    'J3': (L + GAP + TAIL - 4.2, 5.5, 90, 'F'),
+    'SW1': (L + GAP + 3.3, 2.4, 0, 'F'),
+    'SW2': (L + GAP + 3.3, 8.6, 0, 'F'),
+}
+BACK_PASSIVE_NETS = {'CAM_2V8', 'CAM_AVDD', 'CAM_1V5', 'CAM_1V5_EN', 'CAM_SIOD', 'CAM_SIOC', 'CAM_RESET',
+                     'CAM_PWDN', 'PRIV_LED_A'}
+TAIL_REFS = {'J3', 'SW1', 'SW2', 'R20', 'R21'} | {r for r in ['TP_3V3', 'TP_EN', 'TP_IO0', 'TP_TX', 'TP_RX',
+                                                              'TP_DP', 'TP_DN', 'TP_GND']}
+BACK_PADS = {'BAT+', 'BAT-', 'SPK+', 'SPK-', 'TOUCH', 'CHG+', 'CHG-'}
+HOLE_CLEAR = 0.6  # mm, back-side keep-clear around the microphone's sound port
+
+
+def read_netlist():
+    pins = {}   # ref -> {pin: net}
+    with open(os.path.join(HW, 'totem_board_v1_netlist.csv')) as f:
+        for row in list(csv.reader(f))[1:]:
+            net, conns = row[0], row[1].split()
+            for c in conns:
+                ref, pin = c.rsplit('.', 1)
+                pins.setdefault(ref, {})[pin] = net
+    vals = {}
+    with open(os.path.join(HW, 'totem_board_v1_parts.csv')) as f:
+        for row in list(csv.reader(f))[1:]:
+            vals[row[0]] = row[1]
+    return pins, vals
+
+
+def custom_pad_fp(board, ref, w, h, round_=False):
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference(ref); fp.SetValue('pad')
+    p = pcbnew.PAD(fp)
+    p.SetNumber('1')
+    p.SetShape(pcbnew.PAD_SHAPE_CIRCLE if round_ else pcbnew.PAD_SHAPE_ROUNDRECT)
+    p.SetSize(pcbnew.VECTOR2I(MM(w), MM(h)))
+    p.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
+    p.SetLayerSet(p.SMDMask())
+    fp.Add(p)
+    return fp
+
+
+def two_pad_fp(board, ref):
+    fp = pcbnew.FOOTPRINT(board)
+    fp.SetReference(ref); fp.SetValue('button pads (optional)')
+    for n, x in (('1', -0.7), ('2', 0.7)):
+        p = pcbnew.PAD(fp)
+        p.SetNumber(n); p.SetShape(pcbnew.PAD_SHAPE_ROUNDRECT)
+        p.SetSize(pcbnew.VECTOR2I(MM(0.8), MM(1.0)))
+        p.SetAttribute(pcbnew.PAD_ATTRIB_SMD); p.SetLayerSet(p.SMDMask())
+        p.SetPosition(pcbnew.VECTOR2I(MM(x), 0))
+        fp.Add(p)
+    return fp
+
+
+def rect(fp, margin=0.0):
+    """Axis-aligned keep box of a placed footprint: courtyard if any, else pads, in mm."""
+    xs, ys = [], []
+    lay = pcbnew.F_CrtYd if not fp.IsFlipped() else pcbnew.B_CrtYd
+    for it in fp.GraphicalItems():
+        if it.GetLayer() == lay:
+            b = it.GetBoundingBox()
+            xs += [b.GetLeft(), b.GetRight()]; ys += [b.GetTop(), b.GetBottom()]
+    if not xs:
+        for p in fp.Pads():
+            b = p.GetBoundingBox()
+            xs += [b.GetLeft(), b.GetRight()]; ys += [b.GetTop(), b.GetBottom()]
+        margin += 0.15
+    return (min(xs) / 1e6 - margin, min(ys) / 1e6 - margin, max(xs) / 1e6 + margin, max(ys) / 1e6 + margin)
+
+
+def overlap(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def main():
+    pins, vals = read_netlist()
+    board = pcbnew.BOARD()
+    board.SetCopperLayerCount(4)
+    ds = board.GetDesignSettings()
+    ds.SetBoardThickness(MM(0.8))
+    # proposed rules: confirm against the chosen factory's published capabilities before ordering
+    ds.m_TrackMinWidth = MM(0.1); ds.m_MinClearance = MM(0.1)
+    ds.m_ViasMinSize = MM(0.4); ds.m_MinThroughDrill = MM(0.2)
+    ds.m_CopperEdgeClearance = MM(0.2)
+    ds.m_HoleClearance = MM(0.15)  # USB-C footprint: its own pads sit 0.18 mm from its locating holes
+    nc = ds.m_NetSettings.GetDefaultNetclass()
+    nc.SetClearance(MM(0.1)); nc.SetTrackWidth(MM(0.1)); nc.SetViaDiameter(MM(0.4)); nc.SetViaDrill(MM(0.2))
+
+    nets = {}
+    def net(name):
+        if name not in nets:
+            n = pcbnew.NETINFO_ITEM(board, name); board.Add(n); nets[name] = n
+        return nets[name]
+
+    # ---- outline: main board, slot, tail ----
+    def seg(a, b):
+        s = pcbnew.PCB_SHAPE(board); s.SetShape(pcbnew.SHAPE_T_SEGMENT); s.SetLayer(pcbnew.Edge_Cuts)
+        s.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1]))); s.SetEnd(pcbnew.VECTOR2I(MM(b[0]), MM(b[1])))
+        s.SetWidth(MM(0.05)); board.Add(s)
+    X2, X3 = L + GAP, L + GAP + TAIL
+    poly = [(0, 0), (L, 0), (L, BRIDGE[0]), (X2, BRIDGE[0]), (X2, 0), (X3, 0), (X3, W), (X2, W),
+            (X2, BRIDGE[1]), (L, BRIDGE[1]), (L, W), (0, W)]
+    for a, b in zip(poly, poly[1:] + poly[:1]): seg(a, b)
+
+    # ---- create footprints ----
+    fps = {}
+    for ref in pins:
+        if ref in FP: lib, name = FP[ref]
+        elif ref == 'SW3': fps[ref] = two_pad_fp(board, ref); continue
+        elif ref in PADSIZE: fps[ref] = custom_pad_fp(board, ref, *PADSIZE[ref]); continue
+        elif ref.startswith('TP_'): fps[ref] = custom_pad_fp(board, ref, TP, TP, round_=True); continue
+        else: lib, name = passive_fp(ref, vals.get(ref, ''))
+        fp = pcbnew.FootprintLoad(lib, name)
+        if fp is None: sys.exit(f'footprint not found for {ref}: {name}')
+        fp.SetReference(ref); fp.SetValue(vals.get(ref, ''))
+        fps[ref] = fp
+    for ref, fp in fps.items():
+        # the board is too dense for printed labels: references go on the assembly (fab) layer
+        fp.Reference().SetLayer(pcbnew.F_Fab); fp.Value().SetVisible(False)
+        board.Add(fp)
+        for pin, n in pins[ref].items():
+            for padnum in pads_for(ref, pin):
+                found = [p for p in fp.Pads() if p.GetNumber() == padnum]
+                if not found: sys.exit(f'{ref}: no pad {padnum} for netlist pin {pin}')
+                for p in found: p.SetNet(net(n))
+
+    placed = {'F': [], 'B': []}
+    def put(ref, x, y, rot, side):
+        fp = fps[ref]
+        if fp.IsFlipped() != (side == 'B'):
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+        fp.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
+        fp.SetOrientationDegrees(rot)
+        return rect(fp)
+
+    def inside(r, tail):
+        x0, x1 = (X2 + EDGE, X3 - EDGE) if tail else (EDGE, L - EDGE)
+        return r[0] >= x0 and r[2] <= x1 and r[1] >= EDGE and r[3] <= W - EDGE
+
+    for ref, (x, y, rot, side) in FIXED.items():
+        r = put(ref, x, y, rot, side)
+        if ref == 'J2':
+            # J2's copper keep-out under its signal pin applies to every layer: block it on the back too
+            for z in fps['J2'].Zones():
+                bb = z.GetBoundingBox()
+                placed['B'].append(('J2-keepout', (bb.GetLeft() / 1e6 - 0.1, bb.GetTop() / 1e6 - 0.1,
+                                                   bb.GetRight() / 1e6 + 0.1, bb.GetBottom() / 1e6 + 0.1)))
+        tail = x > L
+        if not inside(r, tail) and ref != 'J3':
+            print(f'WARN fixed {ref} outside outline: {[round(v, 2) for v in r]}')
+        placed[side].append((ref, r))
+
+    # microphone: front, near the free back corner so its sound hole has clear copper on the back
+    # anchors for remaining parts
+    def pad_xy(ref, pin):
+        fp = fps[ref]
+        for padnum in pads_for(ref, pin):
+            for p in fp.Pads():
+                if p.GetNumber() == padnum:
+                    return p.GetPosition().x / 1e6, p.GetPosition().y / 1e6
+    ic_like = set(FP) | {'U6', 'MK1', 'U2', 'U3'}
+
+    # ---- greedy placement ----
+    order = ['MK1', 'U2', 'U3', 'U6']
+    rest = [r for r in pins if r not in FIXED and r not in order]
+    # passives on the antenna path first, then by size
+    pri = {'C10': 0, 'C11': 0}
+    rest.sort(key=lambda r: (pri.get(r, 1), 0 if r.startswith('C') else 1, r))
+    def anchor(ref):
+        best = None
+        for pin, n in pins[ref].items():
+            if n in ('GND', 'NC'): continue
+            for other, op in pins.items():
+                if other == ref or other not in FIXED and other not in done: continue
+                for opin, on in op.items():
+                    if on == n:
+                        xy = pad_xy(other, opin)
+                        if xy and (best is None or (other in ic_like and best[1] not in ic_like)):
+                            best = (xy, other)
+        return best[0] if best else ((L + GAP + TAIL / 2, W / 2) if ref in TAIL_REFS else (L / 2, W / 2))
+    def side_of(ref):
+        if ref in BACK_PADS: return 'B'
+        if ref.startswith('TP_'): return 'B'
+        if ref in ('U2', 'U3', 'U6', 'MK1'): return 'F'
+        nets_ = set(pins[ref].values())
+        return 'B' if nets_ & BACK_PASSIVE_NETS else 'F'
+
+    def port_xy():
+        for p in fps['MK1'].Pads():
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
+                return p.GetPosition().x / 1e6, p.GetPosition().y / 1e6
+    done = set(FIXED)
+    sw3_front = os.environ.get('SW3_FRONT', '1') == '1'
+    fails = []
+    mic_hole = None
+    for ref in order + rest:
+        side = side_of(ref)
+        if ref == 'SW3':  # optional button pads: whichever side has room
+            side = 'B' if not sw3_front else 'F'
+        tail = ref in TAIL_REFS
+        ax, ay = anchor(ref) if ref not in ('U2', 'U3', 'U6', 'MK1') else {
+            'U2': (14.5, 2.4), 'U3': (14.5, 8.6), 'U6': (L - 6.5, 8.4), 'MK1': (L - 2.2, 9.3)}[ref]
+        x0, x1 = (X2, X3) if tail else (0, L)
+        cands = []
+        step = 0.25
+        xi = x0
+        while xi <= x1:
+            yi = 0.0
+            while yi <= W:
+                cands.append(((xi - ax) ** 2 + (yi - ay) ** 2, xi, yi))
+                yi += step
+            xi += step
+        cands.sort()
+        ok = False
+        for _, x, y in cands:
+            for rot in (0, 90):
+                r = put(ref, x, y, rot, side)
+                if not inside(r, tail): continue
+                if any(overlap(r, q) for _, q in placed[side]): continue
+                if side == 'B' and mic_hole and overlap(r, mic_hole): continue
+                if ref == 'MK1':
+                    hc = port_xy()
+                    hr = (hc[0] - HOLE_CLEAR, hc[1] - HOLE_CLEAR, hc[0] + HOLE_CLEAR, hc[1] + HOLE_CLEAR)
+                    if any(overlap(hr, q) for _, q in placed['B']): continue
+                ok = True; break
+            if ok: break
+        if not ok:
+            fails.append(ref); continue
+        placed[side].append((ref, r)); done.add(ref)
+        if ref == 'MK1':
+            # sound port: hole through the board at the microphone's centre, kept clear on the back
+            cx, cy = port_xy()
+            mic_hole = (cx - HOLE_CLEAR, cy - HOLE_CLEAR, cx + HOLE_CLEAR, cy + HOLE_CLEAR)
+            for oref, q in placed['B']:
+                if overlap(mic_hole, q): print('WARN microphone hole overlaps back-side', oref)
+    # the sound port hole (0.5 mm) is part of Knowles' footprint for MK1
+
+    # ---- ground zones on the inner layer 2 (unbroken plane) and pours on outer layers ----
+    for layer, pri_ in ((pcbnew.In1_Cu, 0),):
+        z = pcbnew.ZONE(board); z.SetLayer(layer); z.SetNet(net('GND')); z.SetAssignedPriority(pri_)
+        ol = z.Outline(); ol.NewOutline()
+        for px, py in [(0, 0), (L, 0), (L, W), (0, W)]:
+            ol.Append(MM(px), MM(py))
+        board.Add(z)
+    # zones are filled by `kicad-cli pcb drc --refill-zones` (filling here crashes pcbnew 9 in scripts)
+
+    out = os.path.join(HERE, 'totem_board_v1.kicad_pcb')
+    board.Save(out)
+    # report
+    def area(side, tail=False):
+        return sum((r[2] - r[0]) * (r[3] - r[1]) for ref, r in placed[side] if (ref in TAIL_REFS) == tail)
+    print(f'main board {L:.1f} x {W:.1f} mm ({L * W:.0f} mm2), tail {TAIL:.1f} x {W:.1f} mm')
+    print(f'front parts on main: {sum(1 for r, _ in placed["F"] if r not in TAIL_REFS)}  courtyard area {area("F"):.0f} mm2')
+    print(f'back  parts on main: {sum(1 for r, _ in placed["B"] if r not in TAIL_REFS)}  courtyard area {area("B"):.0f} mm2')
+    print('NOT PLACED:', fails if fails else 'none')
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
