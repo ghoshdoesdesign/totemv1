@@ -9,6 +9,24 @@ cd hardware/kicad
 kicad-cli pcb drc totem_board_v1.kicad_pcb
 ```
 
+## Schematic (work-plan step 2)
+
+```bash
+/usr/bin/python3 sch/gen_schematic.py                     # writes totem_board_v1.kicad_sch
+kicad-cli sch erc totem_board_v1.kicad_sch
+kicad-cli sch export netlist --format kicadsexpr -o /tmp/sch.net totem_board_v1.kicad_sch
+python3 sch/compare_netlist.py /tmp/sch.net               # must print NETLIST MATCH
+```
+
+- **The schematic's netlist equals `totem_board_v1_netlist.csv`**: 237 pin connections, 55 nets. That is step 2's pass condition.
+- Electrical rules check: no errors. One warning: the amplifier's exposed pad (pin 17, type unspecified) is tied to ground,
+  which is intended. KiCad also warns that this machine has no library tables and that names such as `BAT+` and
+  `TP_3V3` are not in its usual letter-plus-number style; neither affects the netlist.
+- Style: every pin carries a net label (no drawn wires), grouped in four blocks: power, processor, camera, sound.
+- `renders/totem_board_v1_schematic.pdf` is the whole sheet; `renders/schematic_*.png` are close-ups of each block.
+- Espressif's symbol library is saved by KiCad 10. The generator strips four KiCad 10 display settings and splits the
+  two combined pins (`[2,3]` VDD3P3 and `[55,56]` VDDA) into stacked pins so KiCad 9 can read it.
+
 ## State (2026-12-17)
 
 | Item | Result |
