@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>Totem log</title>
+<style>
+body{font:15px system-ui;max-width:56rem;margin:1.5rem auto;padding:0 1rem;color:#222}
+h2{margin-top:2rem;font-size:1.1rem} table{border-collapse:collapse;width:100%} td,th{padding:.3rem .5rem;border-bottom:1px solid #eee;text-align:left;vertical-align:top}
+.kind{font-size:.8rem;color:#666;white-space:nowrap} .at{white-space:nowrap;color:#666} form{display:inline} button{font:inherit}
+.muted{background:#fde8e8;padding:.5rem;border-radius:.3rem}
+</style>
+<h1>Totem</h1>
+
+<p class="{{ 'muted' if user.muted else '' }}">Capture is <b>{{ 'muted' if user.muted else 'on' }}</b>.
+<form method="post" action="/log/mute"><input type="hidden" name="on" value="{{ '0' if user.muted else '1' }}"><button>{{ 'Unmute' if user.muted else 'Mute' }}</button></form></p>
+
+<h2>Device</h2>
+<table><tr><th>Device</th><th>Battery</th><th>Firmware</th><th>Link</th><th>Last contact (UTC)</th></tr>
+{% for d in devices %}<tr><td>{{ d.id }}</td><td>{{ d.battery_mv }} mV</td><td>{{ d.fw_version }}</td><td>{{ d.link }}</td><td>{{ d.last_contact or 'never' }}</td></tr>{% endfor %}</table>
+
+<h2>Timeline {{ day }}</h2>
+<form method="get" action="/log"><input type="date" name="day" value="{{ day }}"><button>Show day</button></form>
+{% if day %}<form method="post" action="/log/delete"><input type="hidden" name="scope" value="day"><input type="hidden" name="day" value="{{ day }}"><button>Delete this day</button></form>{% endif %}
+<form method="post" action="/log/delete" onsubmit="return confirm('Delete everything Totem has stored?')"><input type="hidden" name="scope" value="everything"><button>Delete everything</button></form>
+<table>
+{% for r in rows %}<tr><td class="at">{{ r.at.strftime('%Y-%m-%d %H:%M:%S') }}</td><td class="kind">{{ r.kind }}</td><td>{{ r.text }}</td><td>
+{% if r.undo %}<form method="post" action="/log/undo"><input type="hidden" name="task_id" value="{{ r.id }}"><button>Undo</button></form>{% endif %}
+<form method="post" action="/log/delete"><input type="hidden" name="scope" value="entry"><input type="hidden" name="kind" value="{{ r.kind }}"><input type="hidden" name="id" value="{{ r.id }}"><button>Delete</button></form></td></tr>
+{% else %}<tr><td>Nothing yet.</td></tr>{% endfor %}
+</table>
+
+<h2>Connected accounts</h2>
+{% for p in ['google', 'slack'] %}<p>{{ p|capitalize }}:
+{% if accounts.get(p) %}connected {{ accounts[p].label }} <form method="post" action="/connect/remove"><input type="hidden" name="provider" value="{{ p }}"><button>Disconnect</button></form>
+{% else %}not connected. <a href="/connect/{{ p }}">Connect</a>{% endif %}</p>{% endfor %}
+
+<h2>Habits</h2>
+<table><tr><th>When</th><th>Task</th><th>Yes / no / undo</th><th>Mode</th><th></th></tr>
+{% for h in habits %}<tr><td>{{ h.trigger }}</td><td>{{ h.task_kind }}</td><td>{{ h.yes_total }} / {{ h.no_total }} / {{ h.undo_total }}</td>
+<td>{{ 'off' if not h.enabled else ('acts first, then tells' if h.promoted else 'asks first') }}</td>
+<td><form method="post" action="/log/habit"><input type="hidden" name="habit_id" value="{{ h.id }}"><input type="hidden" name="enabled" value="{{ '0' if h.enabled else '1' }}"><button>{{ 'Switch off' if h.enabled else 'Switch on' }}</button></form></td></tr>{% endfor %}</table>
+<form method="post" action="/log/habit"><input name="trigger" placeholder="When (e.g. a bill at a customer dinner)" size="40">
+<select name="task_kind"><option>expense_receipt</option><option>add_calendar_event</option><option>save_contact</option><option>send_email</option><option>send_slack_message</option><option>set_reminder</option></select><button>Add habit</button></form>
+
+<h2>Apps that jobs may use</h2>
+<form method="post" action="/log/apps"><input name="apps" value="{{ apps }}" size="60" placeholder="Finder, Keynote"><button>Save</button></form>

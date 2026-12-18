@@ -1,0 +1,28 @@
+[
+ {
+  "file": "promise1.txt",
+  "expect": {
+   "outcome": "ask",
+   "task": "send_email"
+  }
+ },
+ {
+  "file": "promise2.txt",
+  "expect": {
+   "outcome": "ask",
+   "task": "send_email"
+  }
+ },
+ {
+  "file": "chat1.txt",
+  "expect": {
+   "outcome": "none"
+  }
+ },
+ {
+  "file": "chat2.txt",
+  "expect": {
+   "outcome": "none"
+  }
+ }
+]

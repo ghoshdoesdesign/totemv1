@@ -1,3 +1,7 @@
 out/
 __pycache__/
 libastar.so
+.env
+totem.db
+server/data/
+.pytest_cache/

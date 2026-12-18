@@ -1,0 +1,61 @@
+[
+ {
+  "file": "receipt1.jpg",
+  "expect": {
+   "outcome": "ask",
+   "task": "expense_receipt"
+  }
+ },
+ {
+  "file": "receipt2.jpg",
+  "expect": {
+   "outcome": "ask",
+   "task": "expense_receipt"
+  }
+ },
+ {
+  "file": "card1.jpg",
+  "expect": {
+   "outcome": "ask",
+   "task": "save_contact"
+  }
+ },
+ {
+  "file": "poster1.jpg",
+  "expect": {
+   "outcome": "ask",
+   "task": "add_calendar_event"
+  }
+ },
+ {
+  "file": "whiteboard1.jpg",
+  "expect": {
+   "outcome": "ask",
+   "task": "add_calendar_event"
+  }
+ },
+ {
+  "file": "plain1.jpg",
+  "expect": {
+   "outcome": "none"
+  }
+ },
+ {
+  "file": "plain2.jpg",
+  "expect": {
+   "outcome": "none"
+  }
+ },
+ {
+  "file": "plain3.jpg",
+  "expect": {
+   "outcome": "none"
+  }
+ },
+ {
+  "file": "plain4.jpg",
+  "expect": {
+   "outcome": "none"
+  }
+ }
+]
