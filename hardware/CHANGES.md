@@ -21,3 +21,25 @@ The worst case stays at the cell's 1C limit. The baseline gave 37 mA (33 to 41 m
 
 **Effect.** Charge time roughly halves. No other part or net changes.
 If the chosen cell allows only 0.5C charging, put R4 back to 27k.
+
+## 2. Resistors and 0.1 µF / 1 µF capacitors: 0402 → 0201 (decoupling distance) — 2026-12-17
+
+**Why.** Layout rule (requirements, Layout rules): each capacitor named against a chip pin
+sits within 2 mm of that pin. On the 25 x 11 mm board, with J1 filling most of the back,
+the 0402 parts could not all reach their pins: the best 0402 placement left 3 to 7 parts
+unplaced or 2 to 5 capacitors at 2.1 to 3.1 mm. The requirements allow footprint-only
+changes for size ("The circuit stays the same and only footprints change").
+
+**Change.** `design.py` writes package `0201` for every resistor and for the 0.1 µF, 1 µF and
+DNP capacitors (42 parts). Values, nets and every other part are unchanged; the 4.7 µF,
+10 µF (0402) and 22 µF (0603) capacitors and the lights and ferrite stay as they were.
+`design.py` prints `ERRORS: none`; the netlist file is byte-identical, the parts file differs
+only in its Package column.
+
+**Result.** With the regulator column moved to x = 16 mm, all 17 capacitors assigned to a
+chip pin sit within 2 mm of it (`kicad/check_layout_rules.py`).
+
+**To confirm.** JLCPCB stock of each 0201 value, and the voltage rating and DC-bias
+capacitance on the datasheet of the 0201 part chosen for each rail (VSYS up to 4.2 V).
+0201 parts are hard to rework by hand.
+To undo, restore the `pkg` line in `design.py`.

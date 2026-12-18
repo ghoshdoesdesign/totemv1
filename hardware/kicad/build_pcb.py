@@ -39,7 +39,11 @@ FP = {
     'SW1': (KF + 'Button_Switch_SMD.pretty', 'SW_Push_1P1T-SH_NO_CK_KMR2xxG'),
     'SW2': (KF + 'Button_Switch_SMD.pretty', 'SW_Push_1P1T-SH_NO_CK_KMR2xxG'),
 }
+PKG = {}   # ref -> package column of the parts file (filled by read_netlist)
 def passive_fp(ref, value):
+    if PKG.get(ref) == '0201':
+        return (KF + ('Resistor_SMD.pretty' if ref[0] == 'R' else 'Capacitor_SMD.pretty'),
+                ('R' if ref[0] == 'R' else 'C') + '_0201_0603Metric')
     if ref.startswith('R'): return (KF + 'Resistor_SMD.pretty', 'R_0402_1005Metric')
     if ref.startswith('D'): return (KF + 'LED_SMD.pretty', 'LED_0402_1005Metric')
     if ref.startswith('FB'): return (KF + 'Inductor_SMD.pretty', 'L_0402_1005Metric')
@@ -74,11 +78,36 @@ FIXED = {
     'SW1': (L + GAP + 3.3, 2.4, 0, 'F'),
     'SW2': (L + GAP + 3.3, 8.6, 0, 'F'),
 }
+# floor plan B: U1 turned so its camera pins 15-24 face J1's contact row (pins 13-22, same order),
+# with the antenna connector moved to the top-left corner next to U1 pin 1
+FLOOR = os.environ.get('FLOOR', 'B')
+if FLOOR == 'B':
+    U1_X = float(os.environ.get('U1_X', '12.65'))
+    FIXED.update({
+        'U1': (U1_X, 5.50, 0, 'F'),       # pin 1 (RF) top-left; pins 15-24 along the bottom edge, over J1 pins 13-22
+        'J2': (4.60, 2.80, 180, 'F'),     # antenna connector in the top-left corner
+        'R3': (7.65, 2.85, 180, 'F'),     # 0R antenna link, pad 1 towards U1 pin 1
+    })
+# decoupling: capacitor -> the chip pin it serves. Proposed assignment (the requirements name no pairs);
+# layout rule: each sits within DECAP_MAX of that pin. Placed right after the chips, either side.
+DECAP = {
+    'C4': ('U1', '2'), 'C3': ('U1', '3'), 'C5': ('U1', '20'), 'C7': ('U1', '20'), 'C6': ('U1', '46'),
+    'C8': ('U1', '56'), 'C25': ('MK1', '5'),
+    'C2': ('U2', '5'), 'C1': ('U2', '3'), 'C15': ('U4', '1'), 'C20': ('U5', '1'),
+    'C13': ('U3', '3'), 'C12': ('U3', '4'), 'C26': ('U6', '7'), 'C27': ('U6', '8'),
+    'C16': ('U4', '5'), 'C22': ('U5', '5'), 'C19': ('J1', '11'), 'C23': ('J1', '10'),
+    'C17': ('J1', '4'), 'C18': ('J1', '4'),
+}
+DECAP_MAX = 2.0
+# antenna matching pads (not fitted by default): placed hard against the antenna pad they shunt
+RFPAD = {'C10': ('R3', '1'), 'C11': ('J2', '1')}
+TARGET = {**DECAP, **RFPAD}
 BACK_PASSIVE_NETS = {'CAM_2V8', 'CAM_AVDD', 'CAM_1V5', 'CAM_1V5_EN', 'CAM_SIOD', 'CAM_SIOC', 'CAM_RESET',
                      'CAM_PWDN', 'PRIV_LED_A'}
 TAIL_REFS = {'J3', 'SW1', 'SW2', 'R20', 'R21'} | {r for r in ['TP_3V3', 'TP_EN', 'TP_IO0', 'TP_TX', 'TP_RX',
                                                               'TP_DP', 'TP_DN', 'TP_GND']}
 BACK_PADS = {'BAT+', 'BAT-', 'SPK+', 'SPK-', 'TOUCH', 'CHG+', 'CHG-'}
+U23_X = float(os.environ.get('U23_X', '16.0' if os.environ.get('FLOOR', 'B') != 'B' else '18.6'))   # x of the regulator column right of U1
 HOLE_CLEAR = 0.6  # mm, back-side keep-clear around the microphone's sound port
 
 
@@ -93,13 +122,14 @@ def read_netlist():
     vals = {}
     with open(os.path.join(HW, 'totem_board_v1_parts.csv')) as f:
         for row in list(csv.reader(f))[1:]:
-            vals[row[0]] = row[1]
+            vals[row[0]] = row[1]; PKG[row[0]] = row[2]
     return pins, vals
 
 
 def custom_pad_fp(board, ref, w, h, round_=False):
     fp = pcbnew.FOOTPRINT(board)
     fp.SetReference(ref); fp.SetValue('pad')
+    fp.SetFPID(pcbnew.LIB_ID('Totem', f'Pad_{"Round" if round_ else "Rect"}_{w:g}x{h:g}mm'))   # named, for DSN/SES
     p = pcbnew.PAD(fp)
     p.SetNumber('1')
     p.SetShape(pcbnew.PAD_SHAPE_CIRCLE if round_ else pcbnew.PAD_SHAPE_ROUNDRECT)
@@ -113,6 +143,7 @@ def custom_pad_fp(board, ref, w, h, round_=False):
 def two_pad_fp(board, ref):
     fp = pcbnew.FOOTPRINT(board)
     fp.SetReference(ref); fp.SetValue('button pads (optional)')
+    fp.SetFPID(pcbnew.LIB_ID('Totem', 'Pads_2x_0.8x1.0mm_P1.4mm'))
     for n, x in (('1', -0.7), ('2', 0.7)):
         p = pcbnew.PAD(fp)
         p.SetNumber(n); p.SetShape(pcbnew.PAD_SHAPE_ROUNDRECT)
@@ -146,7 +177,7 @@ def overlap(a, b):
 def main():
     pins, vals = read_netlist()
     board = pcbnew.BOARD()
-    board.SetCopperLayerCount(4)
+    board.SetCopperLayerCount(int(os.environ.get('LAYERS', '4')))   # requirement: 4
     ds = board.GetDesignSettings()
     ds.SetBoardThickness(MM(0.8))
     # proposed rules: confirm against the chosen factory's published capabilities before ordering
@@ -236,7 +267,10 @@ def main():
     rest = [r for r in pins if r not in FIXED and r not in order]
     # passives on the antenna path first, then by size
     pri = {'C10': 0, 'C11': 0}
-    rest.sort(key=lambda r: (pri.get(r, 1), 0 if r.startswith('C') else 1, r))
+    # order: antenna passives, board-edge pads, decoupling, then the rest (capacitors first)
+    rank = lambda r: pri.get(r, 1 if r in BACK_PADS else 2 if r in DECAP else 3)
+    dorder = list(DECAP)
+    rest.sort(key=lambda r: (rank(r), dorder.index(r) if r in DECAP else 0, 0 if r.startswith('C') else 1, r))
     def anchor(ref):
         best = None
         for pin, n in pins[ref].items():
@@ -261,6 +295,35 @@ def main():
             if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
                 return p.GetPosition().x / 1e6, p.GetPosition().y / 1e6
     done = set(FIXED)
+
+    def place_decap(ref):
+        chip, pin = TARGET[ref]
+        tx, ty = pad_xy(chip, pin)
+        fp = fps[ref]
+        sup = [p for p in fp.Pads() if p.GetNumber() and p.GetNetname() not in ('GND', '')][0]
+        offs = []
+        for side in ('F', 'B'):
+            for rot in (0, 90, 180, 270):
+                put(ref, 0, 0, rot, side)
+                offs.append((side, rot, sup.GetPosition().x / 1e6, sup.GetPosition().y / 1e6))
+        cands = []
+        for i in range(-30, 31):
+            for j in range(-30, 31):
+                for side, rot, ox, oy in offs:
+                    x, y = tx + i * 0.1 - ox, ty + j * 0.1 - oy      # supply pad lands on a 0.1 mm grid round the pin
+                    d = math.hypot(i * 0.1, j * 0.1)
+                    cands.append((d, side, rot, x, y))
+        cands.sort(key=lambda c: (round(c[0], 3), c[1] == 'B'))
+        for d, side, rot, x, y in cands:
+            r = put(ref, x, y, rot, side)
+            if not inside(r, False): continue
+            if any(overlap(r, q) for _, q in placed[side]): continue
+            if side == 'B' and mic_hole and overlap(r, mic_hole): continue
+            placed[side].append((ref, r)); done.add(ref)
+            if ref in DECAP and d > DECAP_MAX: print(f'WARN {ref}: {d:.2f} mm from {chip}.{pin} (limit {DECAP_MAX})')
+            return r
+        return None
+
     sw3_front = os.environ.get('SW3_FRONT', '1') == '1'
     fails = []
     mic_hole = None
@@ -269,8 +332,12 @@ def main():
         if ref == 'SW3':  # optional button pads: whichever side has room
             side = 'B' if not sw3_front else 'F'
         tail = ref in TAIL_REFS
+        if ref in TARGET:
+            r = place_decap(ref)
+            if r is None: fails.append(ref)
+            continue
         ax, ay = anchor(ref) if ref not in ('U2', 'U3', 'U6', 'MK1') else {
-            'U2': (14.5, 2.4), 'U3': (14.5, 8.6), 'U6': (L - 6.5, 8.4), 'MK1': (L - 2.2, 9.3)}[ref]
+            'U2': (U23_X, 2.4), 'U3': (U23_X, 8.6), 'U6': (L - 6.5, 8.4), 'MK1': (L - 2.2, 9.3)}[ref]
         x0, x1 = (X2, X3) if tail else (0, L)
         cands = []
         step = 0.25

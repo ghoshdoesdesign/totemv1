@@ -136,7 +136,9 @@ MPN={'U1':('ESP32-S3-PICO-1-N8R8','LGA-56 7x7 mm','Processor, radio, memory'),'U
 with open('out/totem_board_v1_parts.csv','w',newline='') as f:
     w=csv.writer(f); w.writerow(['Ref','Value / part number','Package','Job'])
     for r,(m,pk,j) in MPN.items(): w.writerow([r,m,pk,j])
-    for ref,val,a,b in P: w.writerow([ref,val,'0402' if ref[0] in 'CR' and '06' not in val else '', f'{a} to {b}'])
+    # change 2: resistors and the 0.1 uF / 1 uF capacitors in 0201, so decoupling fits within 2 mm of its chip pin
+    pkg=lambda ref,val: '0201' if ref[0]=='R' or (ref[0]=='C' and val.split()[0] in ('0.1uF','1uF','DNP')) else '0402' if ref[0] in 'CR' and '06' not in val else ''
+    for ref,val,a,b in P: w.writerow([ref,val,pkg(ref,val), f'{a} to {b}'])
     for k,n in PADS.items(): w.writerow([k,'pad','', n])
 print('U1 map:'); 
 for p in sorted(used['U1']):
