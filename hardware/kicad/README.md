@@ -74,3 +74,12 @@ regulators and amplifier needed 2 more mm: the main board is 27 mm.
 - Via in pad: U1's and U6's centre-pad vias need the factory's filled-and-capped via option.
 - Antenna track width 0.2 mm is a placeholder for the factory's 50 ohm width (`ROUTE` in `route_pcb.py`).
 - Net classes (`ROUTE['classes']`): VSYS 0.4 mm, speaker 0.3 mm, supplies 0.2 mm, signals 0.1 mm.
+
+### 2026-12-18 (later): routing still incomplete, NOT FOR ORDER
+- Layer 3 now carries signals, with a 3V3 pour in the gaps (layer 2 stays the unbroken ground plane).
+- Placement keeps a 1 mm routing band round U1 (only U1's decoupling capacitors may sit in it) and
+  0.15 mm between other parts. U1 and U6 signal pins get fixed escape vias before autorouting.
+- `finish_routes.py`: a maze router with rip-up, used after Freerouting.
+- Best result so far: 28 connections open (Freerouting with layer 3 as a signal layer). Neither router
+  completes the 27 x 11 mm board: on all three signal layers the vias, the camera connector's pad row
+  on the back and the parts on both sides leave too little room.

@@ -174,6 +174,16 @@ def overlap(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
+def grow(r, d):
+    return (r[0] - d, r[1] - d, r[2] + d, r[3] + d)
+
+
+# routing room (proposed): only U1's own decoupling capacitors may sit within U1_RING of U1's pads on
+# the front, so its signal pins can fan out; other parts keep PART_GAP between courtyards for tracks
+U1_RING = float(os.environ.get('U1_RING', '1.0'))
+PART_GAP = float(os.environ.get('PART_GAP', '0.15'))
+
+
 def main():
     pins, vals = read_netlist()
     board = pcbnew.BOARD()
@@ -251,6 +261,14 @@ def main():
         if not inside(r, tail) and ref != 'J3':
             print(f'WARN fixed {ref} outside outline: {[round(v, 2) for v in r]}')
         placed[side].append((ref, r))
+    u1p = [p.GetBoundingBox() for p in fps['U1'].Pads()]
+    ring = grow((min(b.GetLeft() for b in u1p) / 1e6, min(b.GetTop() for b in u1p) / 1e6,
+                 max(b.GetRight() for b in u1p) / 1e6, max(b.GetBottom() for b in u1p) / 1e6), U1_RING)
+    def blocked(ref, r, side):
+        own = ref in TARGET and TARGET[ref][0] == 'U1' or ref in RFPAD or ref in ('U2', 'U3', 'U6', 'MK1')
+        if side == 'F' and not own and overlap(r, ring): return True
+        g = 0 if ref in TARGET else PART_GAP
+        return any(overlap(grow(r, g), q) for _, q in placed[side])
 
     # microphone: front, near the free back corner so its sound hole has clear copper on the back
     # anchors for remaining parts
@@ -317,7 +335,7 @@ def main():
         for d, side, rot, x, y in cands:
             r = put(ref, x, y, rot, side)
             if not inside(r, False): continue
-            if any(overlap(r, q) for _, q in placed[side]): continue
+            if blocked(ref, r, side): continue
             if side == 'B' and mic_hole and overlap(r, mic_hole): continue
             placed[side].append((ref, r)); done.add(ref)
             if ref in DECAP and d > DECAP_MAX: print(f'WARN {ref}: {d:.2f} mm from {chip}.{pin} (limit {DECAP_MAX})')
@@ -354,7 +372,7 @@ def main():
             for rot in (0, 90):
                 r = put(ref, x, y, rot, side)
                 if not inside(r, tail): continue
-                if any(overlap(r, q) for _, q in placed[side]): continue
+                if blocked(ref, r, side): continue
                 if side == 'B' and mic_hole and overlap(r, mic_hole): continue
                 if ref == 'MK1':
                     hc = port_xy()

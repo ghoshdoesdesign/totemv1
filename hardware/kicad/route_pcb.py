@@ -23,18 +23,23 @@ MM = pcbnew.FromMM
 # ---------- proposed values (configuration, not design facts) ----------
 ROUTE = {
     'classes': {   # name: (track width, clearance, nets) ; widths for BATT and SPK are rule minimums
-        'POWER': (0.20, 0.10, ['VBUS', '3V3', 'GND', 'CAM_2V8', 'CAM_1V5', 'CAM_AVDD']),
+        'POWER': (0.15, 0.10, ['VBUS', '3V3', 'GND', 'CAM_2V8', 'CAM_1V5', 'CAM_AVDD']),   # under 100 mA each
         'BATT': (0.40, 0.10, ['VSYS']),          # rule: VSYS at least 0.4 mm from the battery pads to U2 and U6
         'SPK': (0.30, 0.10, ['SPK_P', 'SPK_N']),  # rule: speaker traces at least 0.3 mm
         'RF': (0.20, 0.15, ['RF_A', 'RF_B']),   # U1 pins 1 and 2 are 0.18 mm apart
     },
     'rf_width': 0.20,      # placeholder: replace with the factory calculator's 50 ohm width for its 4-layer 0.8 mm stack
     'rf_keepout': 0.30,    # mm beyond the antenna track edge kept free of tracks and vias on layers 3 and 4
+    'rf_stitch': 0.80,     # pitch of the ground vias along both sides of the antenna path, mm
+    'thermal': (0.15, 0.20),   # outer ground pour: thermal relief gap and spoke width, mm
+    'escape': [r for r in os.environ.get('ROUTE_ESCAPE', 'U1,U6').split(',') if r],   # dog-bone vias per pin
     'via': (0.40, 0.20),   # diameter, drill
     'u1_ep_vias': 3,       # N x N ground vias in U1's centre pad (via in pad: order filled and capped)
     'u6_ep_vias': 2,
     'bat_vias': 2,
-    'plane3': os.environ.get('PLANE3', '3V3'),   # layer 3 as a plane for this net ('' = layer 3 routes signals)         # ground vias at each of BAT- and CHG-
+    'plane3': os.environ.get('PLANE3', ''),   # layer 3 as a plane for this net ('' = layer 3 routes signals)
+    'fill3': '3V3',        # with layer 3 routing signals: a 3V3 pour fills what the tracks leave
+    'lock_fanout': os.environ.get('ROUTE_LOCK_FANOUT', '1') == '1',   # plane vias next to each pad fixed
     'passes': int(os.environ.get('ROUTE_PASSES', '200')),
     'timeout': os.environ.get('ROUTE_TIMEOUT', '00:20:00'),   # Freerouting 2.1 does not always stop at max_passes
 }
@@ -156,6 +161,8 @@ def ground_fanout(board, gnd, skip, own_gap=0.05, netname='GND'):
             if via_ok(q, netname, p) and stub_ok(c, q, layer, w, netname):
                 vias.append(add_via(board, q, gnd))
                 tracks.append(add_track(board, c, q, gnd, w, layer))
+                if not ROUTE['lock_fanout']:      # the autorouter may then move them
+                    vias[-1].SetLocked(False); tracks[-1].SetLocked(False)
                 placed += 1; got += 1
                 if got == want: break
         if got < want: failed.append(f'{ref}.{p.GetNumber()}')
@@ -199,6 +206,65 @@ def camera_fan(board):
     print(f'camera fan: {len(done)} lines [{", ".join(done)}]; left to the router: {left or "none"}')
 
 
+def pin_escape(board, ref, skip=('', 'GND', 'RF_A', 'RF_B')):
+    """Fine-pitch chips: each signal pin not yet connected gets its own locked via just outside
+    the pin row (a dog-bone), so no pin is walled in by its neighbours and nearby parts."""
+    via_ok, stub_ok, vias, tracks = checker(board)
+    fp = board.FindFootprintByReference(ref)
+    c0 = fp.GetPosition()
+    layer = pcbnew.B_Cu if fp.IsFlipped() else pcbnew.F_Cu
+    w = MM(0.1); done, left = 0, []
+    pads = [p for p in fp.Pads() if p.GetNumber() and p.GetNetname() not in skip and
+            not p.GetNetname().startswith('unconnected')]
+    def side(q):
+        dx, dy = q.GetPosition().x - c0.x, q.GetPosition().y - c0.y
+        return (((1 if dx > 0 else -1), 0) if abs(dx) > abs(dy) else (0, (1 if dy > 0 else -1)))
+    parity, groups = {}, {}
+    for q in fp.Pads():
+        if q.GetNumber() and (q.GetPosition() - c0).EuclideanNorm() > MM(0.5):
+            groups.setdefault(side(q), []).append(q)
+    for sd, qs in groups.items():
+        qs.sort(key=lambda q: q.GetPosition().y if sd[0] else q.GetPosition().x)
+        for i, q in enumerate(qs): parity[q.GetNumber()] = i
+    for p in pads:
+        if p.GetNumber() not in parity: continue
+        n = p.GetNetname()
+        pc, sh = p.GetPosition(), p.GetEffectiveShape(layer)
+        if any(t.GetNetname() == n and (sh.Collide(pcbnew.SEG(t.GetStart(), t.GetStart()), 0) or
+                                        sh.Collide(pcbnew.SEG(t.GetEnd(), t.GetEnd()), 0)) for t in tracks):
+            continue                                           # already has a locked track (camera fan)
+        dx, dy = pc.x - c0.x, pc.y - c0.y
+        nx, ny = ((1 if dx > 0 else -1), 0) if abs(dx) > abs(dy) else (0, (1 if dy > 0 else -1))
+        bb = p.GetBoundingBox()
+        half = (bb.GetWidth() if nx else bb.GetHeight()) / 2
+        edge = V(int(pc.x + nx * (half + MM(0.05))), int(pc.y + ny * (half + MM(0.05))))
+        # staggered rows: pins alternate between a near row and a far row, each via on its own pin line
+        # (the far-row track passes between two near-row vias); then any spot further out or sideways
+        k = parity[p.GetNumber()]
+        rows = [0.30, 0.80] if k % 2 == 0 else [0.80, 0.30]
+        cands = [(0, d, 0.0) for d in rows] + [(0, -(2 * half / MM(1) + 0.10 + 0.30), 0.0)] + \
+            [(0, d, 0.0) for d in (1.30, 1.80)]   # negative: under the chip, between the pin row and centre pad
+        for i in range(6, 40):
+            for j in range(-16, 17):
+                cands.append((1, i * 0.05, j * 0.05))
+        cands.sort(key=lambda c: (c[0], c[1] + 1.5 * abs(c[2])) if c[0] else (0, 0))
+        def at(d, t):
+            return V(int(edge.x + MM(nx * d - ny * t)), int(edge.y + MM(ny * d + nx * t)))
+        for _, d, t in cands:
+            q = at(d, t)
+            path = [pc, edge, q] if t == 0 else [pc, edge, at(d, 0), q]
+            if d < 0: path = [pc, q]
+            if not via_ok(q, n, p): continue
+            if not all(stub_ok(u, v, layer, w, n) for u, v in zip(path, path[1:])): continue
+            net = p.GetNet()
+            vias.append(add_via(board, q, net))
+            for u, v in zip(path, path[1:]): tracks.append(add_track(board, u, v, net, w, layer))
+            done += 1; break
+        else:
+            left.append(f'{ref}.{p.GetNumber()} {n}')
+    print(f'{ref} pin escapes: {done} vias; left to the router: {left or "none"}', flush=True)
+
+
 def apply_classes(board):
     ns = board.GetDesignSettings().m_NetSettings
     for name, (w, cl, nets) in ROUTE['classes'].items():
@@ -208,6 +274,27 @@ def apply_classes(board):
         ns.SetNetclass(name, nc)
         for n in nets: ns.SetNetclassPatternAssignment(n, name)
     board.SynchronizeNetsAndNetClasses(True)
+
+
+def rf_stitch(board, tracks, net):
+    """Ground vias along both sides of the antenna path, just outside its keep-out, so the top
+    ground beside the trace is tied to the layer 2 plane (rule: ground on both sides)."""
+    via_ok = checker(board)[0]
+    r = ROUTE['via'][0] / 2
+    placed = []
+    for t in tracks:
+        a, c = t.GetStart(), t.GetEnd(); L = (c - a).EuclideanNorm()
+        if L == 0: continue
+        ux, uy = (c.x - a.x) / L, (c.y - a.y) / L
+        off = t.GetWidth() / 2 + MM(ROUTE['rf_keepout'] + r + 0.05)
+        n = max(1, int(round(pcbnew.ToMM(L) / ROUTE['rf_stitch'])))
+        for k in range(n + 1):
+            m = (a.x + (c.x - a.x) * k / n, a.y + (c.y - a.y) * k / n)
+            for s in (1, -1):
+                q = V(int(m[0] - s * uy * off), int(m[1] + s * ux * off))
+                if via_ok(q, 'GND', None) and all((q - p).EuclideanNorm() > MM(0.6) for p in placed):
+                    add_via(board, q, net); placed.append(q)
+    return len(placed)
 
 
 def keepout(board, tracks, layers, margin):
@@ -238,6 +325,7 @@ def pour(board, net, layers, priority, name):
     z.SetLayerSet(ls); z.SetNet(net); z.SetAssignedPriority(priority); z.SetZoneName(name)
     z.SetLocalClearance(MM(0.15)); z.SetMinThickness(MM(0.15))
     z.SetPadConnection(pcbnew.ZONE_CONNECTION_THERMAL)
+    z.SetThermalReliefGap(MM(ROUTE['thermal'][0])); z.SetThermalReliefSpokeWidth(MM(ROUTE['thermal'][1]))
     z.SetIslandRemovalMode(pcbnew.ISLAND_REMOVAL_MODE_ALWAYS)
     ol = z.Outline(); ol.NewOutline()
     for px, py in [(bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()),
@@ -291,12 +379,14 @@ def main():
     rf += link(r31, c10, rf_a) + link(j21, c11, rf_b)      # then the two matching-pad stubs
     below = [L for L in board.GetEnabledLayers().CuStack() if L not in (pcbnew.F_Cu, pcbnew.In1_Cu)]
     keepout(board, rf, below, ROUTE['rf_keepout'])
+    print(f'antenna: {rf_stitch(board, rf, gnd)} ground stitching vias beside the path', flush=True)
 
     # ---- 3. ground vias ----
     ok = lambda q, own: checker(board)[0](q, 'GND', own)
     via_grid(board, 'U1', '57', ROUTE['u1_ep_vias'], gnd, ok)
     via_grid(board, 'U6', '17', ROUTE['u6_ep_vias'], gnd, ok)
     camera_fan(board)
+    for ref in ROUTE['escape']: pin_escape(board, ref)
     ground_fanout(board, gnd, skip={('U1', '57'), ('U6', '17')})
     if ROUTE['plane3']:
         pn = board.FindNet(ROUTE['plane3'])
@@ -323,6 +413,8 @@ def main():
 
     # ---- 6. outer ground pours, fill ----
     pour(board, gnd, (pcbnew.F_Cu, pcbnew.B_Cu), 0, 'outer ground pour')
+    if not ROUTE['plane3'] and ROUTE['fill3']:
+        pour(board, board.FindNet(ROUTE['fill3']), (pcbnew.In2_Cu,), 0, f'layer 3 {ROUTE["fill3"]} fill')
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
     pcbnew.SaveBoard(PCB, board)          # also writes the project file (rules and net classes)
     print('routed; log', log)
