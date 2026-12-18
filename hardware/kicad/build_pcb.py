@@ -107,8 +107,8 @@ TYM = (TY0 + TY1) / 2
 FIXED = {
     'J1': (J1_X, J1_Y, 90, 'F'),
     'U1': (U1_X, U1_Y, 90, 'F'),
-    'J2': (U1_X - 6.6, U1_Y + 2.3, 180, 'F'),      # antenna connector left of U1, signal pad towards U1 pin 1
-    'R3': (U1_X - 4.3, U1_Y + 3.42, 180, 'F'),     # 0R antenna link, pad 1 towards U1 pin 1 (path under 5 mm)
+    'J2': (U1_X - 7.8, U1_Y + 2.3, 180, 'F'),      # antenna connector left of U1, signal pad towards U1 pin 1
+    'R3': (U1_X - 4.92, U1_Y + 3.42, 180, 'F'),     # 0R antenna link, pad 1 towards U1 pin 1 (path under 5 mm)
     # microphone on the back with its sound port through the board into the clear corner between U1
     # and J1 (the port faces the shell's open face); the end away from the speaker
     'MK1': (J1_X - 2.39, J1_Y - 7.0, 'port-up', 'B'),
@@ -116,9 +116,12 @@ FIXED = {
     'SPK+': (7.0, 2.6, 0, 'F'), 'SPK-': (8.6, 2.6, 0, 'F'),
     'BAT+': (6.9, 4.7, 0, 'F'), 'BAT-': (8.8, 4.7, 0, 'F'),
     'CHG+': (10.7, 2.7, 0, 'F'), 'CHG-': (10.7, 4.4, 0, 'F'),
-    'TOUCH': (6.9, 6.2, 0, 'F'),
-    # speaker amplifier on the back, its ground pad straight under the BAT- pad (ground vias pad to pad)
-    'U6': (8.8, 4.85, 0, 'B'),
+    'TOUCH': (14.2, 12.15, 0, 'F'),                 # below U1, clear of the way to the tail
+    # the way from the board to the tail (front, y 5.6 to 7.0 at the speaker-end edge) is kept free of pads.
+    # charger on the back under the battery pads, next to the tail's USB power
+    'U3': (8.6, 3.9, 180, 'B'),
+    # speaker amplifier on the back below U1, next to U1's sound pins
+    'U6': (20.5, 13.9, 0, 'B'),
     # tail
     'J3': (TX0 + 4.2, TYM, 270, 'F'),
     'SW1': (TX1 - 3.3, TYM - 3.1, 0, 'F'),
@@ -126,7 +129,7 @@ FIXED = {
 }
 # anchors for the larger back parts (the placer takes the nearest free spot)
 ANCHOR = {'U4': (J1_X + 0.5, J1_Y + 4.5), 'U5': (J1_X + 0.5, J1_Y + 0.5),
-          'U2': (U1_X - 1.0, U1_Y - 0.4), 'U3': (12.3, 3.4)}
+          'U2': (U1_X - 1.0, U1_Y - 0.4)}
 # decoupling: capacitor -> the chip pin it serves. Proposed assignment (the requirements name no pairs);
 # layout rule: each sits within DECAP_MAX of that pin. Placed right after the chips, either side.
 DECAP = {
@@ -338,7 +341,7 @@ def main():
     ic_like = set(FP)
 
     # ---- greedy placement ----
-    order = ['U4', 'U5', 'U2', 'U3']
+    order = ['U4', 'U5', 'U2']
     rest = [r for r in pins if r not in FIXED and r not in order]
     # passives on the antenna path first, then by size
     pri = {'C10': 0, 'C11': 0}
@@ -386,7 +389,10 @@ def main():
                     x, y = tx + i * 0.1 - ox, ty + j * 0.1 - oy      # supply pad lands on a 0.1 mm grid round the pin
                     d = math.hypot(i * 0.1, j * 0.1)
                     cands.append((d, side, rot, x, y))
-        cands.sort(key=lambda c: (round(c[0], 3), c[1] == 'B'))
+        home = FIXED[chip][3] if chip in FIXED else 'B'        # at equal distance, the chip's own side first
+        cands.sort(key=lambda c: (round(c[0], 3), c[1] != home))
+        if home == 'B' and ref not in RFPAD:                   # a back chip's capacitor stays on the back while one fits in range
+            cands = [c for c in cands if c[1] == 'B' and c[0] <= DECAP_MAX] + cands
         for d, side, rot, x, y in cands:
             r = put(ref, x, y, rot, side)
             if not inside(r, False): continue
