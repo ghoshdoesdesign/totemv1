@@ -5,7 +5,7 @@
       "Application": "Pcbnew",
       "Version": "9.0.9-9.0.9~ubuntu24.04.1"
     },
-    "CreationDate": "2026-12-18T01:03:26+00:00"
+    "CreationDate": "2026-12-18T12:35:45+00:00"
   },
   "GeneralSpecs": {
     "ProjectId": {
@@ -14,7 +14,7 @@
       "Revision": "rev?"
     },
     "Size": {
-      "X": 43.85,
+      "X": 46.85,
       "Y": 11.05
     },
     "LayerNumber": 4,
@@ -36,8 +36,9 @@
       "PadToPad": 0.0,
       "PadToTrack": 0.0,
       "TrackToTrack": 0.1,
-      "TrackToRegion": 0.15,
-      "RegionToRegion": 0.15
+      "MinLineWidth": 0.1,
+      "TrackToRegion": 0.1,
+      "RegionToRegion": 0.1
     }
   ],
   "FilesAttributes": [

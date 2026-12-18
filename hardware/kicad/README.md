@@ -5,6 +5,7 @@ Rebuild, route and check (needs KiCad 9 with its Python module, Java 21, Freerou
 ```bash
 cd hardware/kicad
 FREEROUTING_JAR=/path/freerouting-2.1.0.jar /usr/bin/python3 route_pcb.py   # placement + routing, ~20 min
+/usr/bin/python3 finish_routes.py 4      # finishes what Freerouting leaves open, ~30 min (needs gcc)
 /usr/bin/python3 check_pcb_netlist.py    # must print NETLIST MATCH
 /usr/bin/python3 check_layout_rules.py   # the requirements' layout rules, measured
 /usr/bin/python3 make_factory.py         # ../factory: Gerbers, drill, JLCPCB BOM and placement, 1:1 print
@@ -30,65 +31,48 @@ python3 sch/compare_netlist.py /tmp/sch.net               # must print NETLIST M
 - Espressif's symbol library is saved by KiCad 10. The generator strips four KiCad 10 display settings and splits the
   two combined pins (`[2,3]` VDD3P3 and `[55,56]` VDDA) into stacked pins so KiCad 9 can read it.
 
-## State (2026-12-18): routing in progress, NOT FOR ORDER
+## State (2026-12-18): routed, design rules clean, ON HOLD for two layout rules
 
 | Item | Result |
 |---|---|
-| Main board | **27.0 × 11.0 mm** (was 25: see floor plan B), 4 layers, 0.8 mm, parts on both sides |
-| Snap-off tail | 16.0 × 11.0 mm: USB-C, BOOT and RESET buttons, CC resistors, test pads |
-| Connections | Every pad matches the netlist file (237 pad connections, 55 nets) |
-| Routing | **51 connections still open** after Freerouting (best runs 37-58). Open: VSYS 9, CAM_2V8 5, VBUS 4, EN 3, CAM_1V5 3, and about 27 single signals |
-| Design rules check | 10 starved thermal spokes, 5 copper-to-edge, plus the 51 open connections |
-| Layout rules (`check_layout_rules.py`) | 12 pass, 2 fail, 6 notes (below) |
+| Main board | **30.0 x 11.0 mm**, 4 layers, 0.8 mm, parts on both sides |
+| Snap-off tail | 16.0 x 11.0 mm: USB-C, BOOT and RESET buttons, CC resistors, test pads |
+| Connections | Every pad matches the netlist file (237 pad connections, 55 nets): `NETLIST MATCH` |
+| Routing | **0 connections open** |
+| Design rules check | **0 errors**; warnings: 12 dangling vias, 1 copper sliver, 16 "footprint library not configured" |
+| Layout rules (`check_layout_rules.py`) | 12 pass, **2 fail**, 6 notes. See `../REVIEW_SHEET.md` |
 
-Layers: 1 parts and signals, 2 unbroken ground plane, 3 a 3.3 V plane, 4 parts and signals.
+Layers: 1 parts and signals, 2 unbroken ground plane (one piece), 3 signals with a 3.3 V fill, 4 parts and signals.
 
-**Floor plan B.** U1 is turned so that its camera pins 15-24 sit directly over J1's pins 13-22, which
-come in the same order. Each of those nine lines is one via between the two pin rows: 1.89-1.94 mm long.
-The antenna connector moved to the top-left corner beside U1 pin 1. With U1 shifted right, the
-regulators and amplifier needed 2 more mm: the main board is 27 mm.
+**Not met, for the owner to accept or change** (numbers in `../REVIEW_SHEET.md`):
+1. Camera data lines within 5 mm of each other: spread is 7.6 mm (Y2-Y8 2.7 mm, Y9 10.3 mm).
+2. Ground on both sides of the antenna track: continuous on one side only.
 
-**Layout rules, measured**
+**How this board was made.** `route_pcb.py` (placement, fixed fan-out, Freerouting), then
+`finish_routes.py` (wide nets and CAM_Y9 first and fixed; then negotiated routing; then a no-overlap
+pass). Freerouting is not repeatable from run to run, and the finishing passes do not always reach
+zero: of the runs on this placement one did. Three repairs were then made by hand on that result
+and are now in the scripts for the next run, which has not been repeated end to end:
+- a 3V3 via 0.05 mm from the microphone's ground ring was moved (`checker()` now uses the ring's outline);
+- U6's battery and speaker pin stubs were 0.1 mm: now 0.3 / 0.4 mm (`pin_escape()` uses the class width);
+- CAM_Y9 was rerouted first and direct: 24 mm down to 8.7 mm (`SHORT` in `finish_routes.py`).
+The board file in this folder is the checked result. Rerunning `route_pcb.py` overwrites it.
 
-| Rule | Result |
-|---|---|
-| 4 layers, 0.8 mm; layer 2 unbroken ground | pass |
-| Espressif LGA-56 footprint, centre pad vias | pass: 6 vias (3 more would hit J1's pins on the back) |
-| Antenna U1.1 → R3 → J2 under 5 mm | pass: 3.58 mm |
-| Antenna at the factory's 50 ohm width | **open**: 0.2 mm placeholder until the stack-up is chosen |
-| Nothing routed beneath the antenna | pass (keep-out on layers 3-4) |
-| Ground on both sides of the antenna | **fail**: top-layer ground at 7 of 24 sample points |
-| Decoupling within 2 mm of its chip pin | pass: 17 of 17 (pairs in `build_pcb.py` DECAP; needs change 2, 0201 parts) |
-| J1 along a long edge; XCLK, PCLK away from the antenna | pass (4.2 and 4.8 mm) |
-| 8 camera data lines within 5 mm | **fail**: Y2-Y8 2.7 mm each, Y9 9.2 mm (GPIO48 is on the far side of U1) |
-| Microphone hole; speaker ≥ 0.3 mm; VSYS ≥ 0.4 mm | pass (VSYS only where routed) |
-| Touch pad 6-8 mm on the outer face | note: the board has a wire pad; the plate is on the shell |
-| Antenna matching pad C11 | note: 1.6 mm stub from J2 |
+**What made it routable** (after the 27 mm and first 30 mm attempts failed):
+- vias 0.35 / 0.15 mm and vias inside pads (JLCPCB capabilities page, read 2026-12-18);
+- the layer 2 plane's clearance to vias was 0.5 mm, which cut the plane into pieces: now 0.1 mm;
+- camera pull-ups, ferrite, mic straps, R8 and R6 placed next to the part they serve (`NEAR` in `build_pcb.py`);
+- the corner where U1's left pins sit over J1's contacts is planned by rule (`corner_fan()`);
+- `finish_routes.py`: wide nets first, the layer 3 fill added last, a no-overlap pass.
 
 ## Proposed values to confirm before ordering
-- Track and spacing 0.1 mm, vias 0.4/0.2 mm, copper to edge 0.2 mm, hole to copper 0.15 mm:
-  check against the chosen factory's published capabilities.
+- Track and spacing 0.1 mm, copper to edge 0.2 mm, hole to copper 0.15 mm.
+- Vias 0.35 mm pad / 0.15 mm hole, hole to hole 0.2 mm. JLCPCB's page gives 0.15 / 0.25 mm as the
+  multilayer minimum, 0.2 mm via hole to track, and says holes under 0.2 mm cost more.
+- Via in pad: 99 of 272 vias sit on or touch a pad. The board must be ordered with JLCPCB's
+  via-in-pad process (filled and capped). Its price was not checked.
 - MAX98357A footprint uses a 1.23 mm exposed pad: confirm against the Maxim datasheet land pattern.
 - J1 (Hirose FH12-24S-0.5SH) contact side against the OV3660 cable (contacts on the side away from the lens).
 - LEDs: the netlist lists the anode as pin 1; KiCad's LED footprint has the anode on pad 2. `pads_for()` maps this.
-- Via in pad: U1's and U6's centre-pad vias need the factory's filled-and-capped via option.
 - Antenna track width 0.2 mm is a placeholder for the factory's 50 ohm width (`ROUTE` in `route_pcb.py`).
-- Net classes (`ROUTE['classes']`): VSYS 0.4 mm, speaker 0.3 mm, supplies 0.2 mm, signals 0.1 mm.
-
-### 2026-12-18 (later): routing still incomplete, NOT FOR ORDER
-- Layer 3 now carries signals, with a 3V3 pour in the gaps (layer 2 stays the unbroken ground plane).
-- Placement keeps a 1 mm routing band round U1 (only U1's decoupling capacitors may sit in it) and
-  0.15 mm between other parts. U1 and U6 signal pins get fixed escape vias before autorouting.
-- `finish_routes.py`: a maze router with rip-up, used after Freerouting.
-- Best result so far: 28 connections open (Freerouting with layer 3 as a signal layer). Neither router
-  completes the 27 x 11 mm board: on all three signal layers the vias, the camera connector's pad row
-  on the back and the parts on both sides leave too little room.
-
-### 2026-12-18 (30 mm trial): routing still incomplete, NOT FOR ORDER
-- Main board 30 x 11 mm (owner's decision), U2/U3 column at x 19.5, 1.8 mm routing band round U1.
-- Pin escapes are placed in a staggered pattern, then best-first; 3 U1 pins are left to the router.
-- Freerouting leaves 17 connections open (KiCad's check counts 32 after rule-breaking tracks are removed).
-- `finish_routes.py` now negotiates (nets may overlap at a rising cost, conflicting nets are redone each
-  round; search in `astar.c`). It does not settle: about 30 nets stay in conflict after 29 rounds.
-- Cause measured: only about 21 % of the main board can take a via (clear of pads on both sides), and
-  almost none round U1 and the camera connector J1.
+- Net classes (`ROUTE['classes']`): VSYS 0.4 mm, speaker 0.3 mm, supplies 0.15 mm, signals 0.1 mm.

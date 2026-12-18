@@ -21,7 +21,7 @@ import pcbnew
 HERE = os.path.dirname(os.path.abspath(__file__))
 PCB = os.environ.get('FIN_PCB', os.path.join(HERE, 'totem_board_v1.kicad_pcb'))
 sys.path.insert(0, HERE)
-from route_pcb import ROUTE, apply_classes
+from route_pcb import ROUTE, apply_classes, pour
 
 MM, TO = pcbnew.FromMM, pcbnew.ToMM
 G = float(os.environ.get('FIN_GRID', '0.025'))        # grid, mm
@@ -30,13 +30,19 @@ CLR = 0.10            # copper clearance (default class)
 RF_EXTRA = 0.05       # the antenna nets keep 0.15 mm
 EDGE = 0.20           # copper to board edge
 HOLE_CLR = 0.15
+H2H = 0.20            # via hole to via hole (JLCPCB capabilities page)
 VIA_D, VIA_DRILL = ROUTE['via']
+PRIO = os.environ.get('FIN_PRIO', '')      # one net: route it first through anything rippable, then lock it
+HARD = os.environ.get('FIN_HARD') == '1'   # route only where nothing else is; never overlap
 VIA_COST = 1.0 / G    # a via costs as much as 1 mm of track
 RIP = float(os.environ.get('FIN_RIP', '2.0')) / G
 DEBUG = os.environ.get('FIN_DEBUG') == '1'   # crossing another net's autorouted track
 HIST = 0.5 / G
 LAYERS = (pcbnew.F_Cu, pcbnew.B_Cu)
 WIDTH = {n: w for _, (w, _, nets) in ROUTE['classes'].items() for n in nets}
+# camera Y9 runs from the far side of U1: routed first and direct, to hold the data-line length spread down
+SHORT = [n for n in os.environ.get('FIN_SHORT', 'CAM_Y9').split(',') if n]
+WIDE = sorted((n for n, w in WIDTH.items() if w >= 0.3), key=lambda n: -WIDTH[n])
 STEPS = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
          (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142)]
 
@@ -256,13 +262,15 @@ def route_pass(board, hist, budget=int(os.environ.get('FIN_BUDGET', '400'))):
     rule_areas = [z for z in board.Zones() if z.GetIsRuleArea()] + \
                  [z for fp in board.GetFootprints() for z in fp.Zones() if z.GetIsRuleArea()]
     holes = np.zeros((g.ny, g.nx), bool)
+    npth = []                                       # unplated holes: tracks keep clear too
     for p in board.GetPads():
         if p.GetDrillSizeX() > 0:
             hp = pcbnew.SHAPE_POLY_SET()
             p.GetEffectiveHoleShape().TransformToPolygon(hp, MM(0.005), pcbnew.ERROR_OUTSIDE)
             holes |= g.inflated(hp, VIA_DRILL / 2 + HOLE_CLR + MARGIN)
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH: npth.append(hp)
     def via_hole(c):
-        return (g.cx - TO(c.x)) ** 2 + (g.cy - TO(c.y)) ** 2 < (VIA_DRILL + HOLE_CLR + MARGIN) ** 2
+        return (g.cx - TO(c.x)) ** 2 + (g.cy - TO(c.y)) ** 2 < (VIA_DRILL + H2H + MARGIN) ** 2
     vholes = np.zeros((g.ny, g.nx), np.int16)       # holes of autorouted vias (can be ripped)
     for v in tracks:
         if v.Type() == pcbnew.PCB_VIA_T:
@@ -289,6 +297,7 @@ def route_pass(board, hist, budget=int(os.environ.get('FIN_BUDGET', '400'))):
             m = np.zeros((g.ny, g.nx), bool)
             for z in rule_areas:
                 if z.IsOnLayer(L) and z.GetDoNotAllowTracks(): m |= g.inflated(z.Outline(), half + MARGIN)
+            for hp in npth: m |= g.inflated(hp, half + HOLE_CLR + MARGIN)
             track_masks[k] = m | edge_mask(half + EDGE + MARGIN)
         return track_masks[k]
     planes = {}
@@ -388,6 +397,9 @@ def route_pass(board, hist, budget=int(os.environ.get('FIN_BUDGET', '400'))):
             if t.Type() == pcbnew.PCB_VIA_T: vsb &= ~(vh_mask(t) > 0) | (vholes > vh_mask(t))
         for L in LAYERS: vsb |= vs.blocked(L, own)
         via_pen = np.where(vsb, cost, 0.0) + HIST * H.max(axis=0)
+        if HARD:                             # no overlaps at all: other nets' copper is a wall
+            for L in LAYERS: passable[L] = passable[L] & (~sc.blocked(L, own) | dst_m[L] | src_m[L])
+            via_ok &= ~vsb
         plane_goal = dst_p & via_ok
         goal = [dst_m[L] for L in LAYERS]
         anyg = plane_goal.copy()
@@ -498,6 +510,19 @@ def route_pass(board, hist, budget=int(os.environ.get('FIN_BUDGET', '400'))):
         if s_.GetNetCode() not in todo:
             pass
     print(f'  {len(todo)} nets with open connections', flush=True)
+    if PRIO:
+        code = next((c for c, n in netname.items() if n == PRIO), None)
+        if code is None: return 0, 0, {}, 0
+        m_, f_ = route_net(code, 0.02) if code in todo or PRIO in SHORT else (0, 0)   # SHORT nets are redone direct
+        mine = [t for t in soft_items.values() if t.GetNetCode() == code]
+        victims = conflicts(mine) if mine else set()
+        for v in victims:
+            for t in [t for t in soft_items.values() if t.GetNetCode() == v]: drop(t)
+        if not f_:
+            for t in mine: t.SetLocked(True)
+        print(f'  {PRIO}: {m_} links made, {"NOT complete, " if f_ else ""}cleared {sorted(netname[v] for v in victims)}, '
+              f'{"locked" if not f_ else "left unlocked"}', flush=True)
+        return m_, 0, ({PRIO: 1} if f_ else {}), 0
     made, ripped, failed = 0, 0, []
     pfac, it_ = float(os.environ.get('FIN_PFAC', '0.5')), 0
     rng = np.random.default_rng(1)
@@ -546,12 +571,27 @@ def one_pass(ps, hist_file):
             it = uid.get(i['uuid'])
             if it is not None and soft(it): bad.add(i['uuid'])
     for u in bad: remove(board, uid.pop(u))
+    # the layer 3 fill is in many pieces between the tracks; it is no connection to count on, so it
+    # is taken off while routing and put back by add_fill() at the end
+    for z in [z for z in board.Zones() if not z.GetIsRuleArea() and z.GetLayerSet().Contains(pcbnew.In2_Cu)
+              and pcbnew.In2_Cu in LAYERS]:
+        remove(board, z)
     print(f'pass {ps}: removed {len(bad)} autorouted items that broke a rule; '
           f'design rules check reports {len(d["unconnected_items"])} open', flush=True)
     hist = [np.load(hist_file) if os.path.exists(hist_file) else None]
     made, ripped, failed, left = route_pass(board, hist)
     if hist[0] is not None: np.save(hist_file, hist[0])
     print(f'pass {ps}: routed {made}, ripped {ripped} items, unfinished nets {left}, failed {failed}', flush=True)
+    save(board)
+
+
+def add_fill():
+    """Layer 3: once the nets are joined by tracks, a pour of the fill net takes what the tracks leave."""
+    net = ROUTE['fill3']
+    if ROUTE['plane3'] or not net: return
+    board, _ = load()
+    if any(z.IsOnLayer(pcbnew.In2_Cu) and not z.GetIsRuleArea() for z in board.Zones()): return
+    pour(board, board.FindNet(net), (pcbnew.In2_Cu,), 0, f'layer 3 {net} fill')
     save(board)
 
 
@@ -569,16 +609,25 @@ def trim():
 def main():
     if len(sys.argv) > 2 and sys.argv[1] == '--pass':
         one_pass(int(sys.argv[2]), sys.argv[3]); return
+    if len(sys.argv) > 1 and sys.argv[1] == '--fill':
+        add_fill(); return
     if len(sys.argv) > 1 and sys.argv[1] == '--trim':
         sys.exit(1 if trim() else 0)
     passes = int(sys.argv[1]) if len(sys.argv) > 1 else 15
     hist_file = os.path.join(tempfile.mkdtemp(prefix='fin_'), 'hist.npy')
     me = [sys.executable, os.path.abspath(__file__)]
+    for net in WIDE + SHORT:                           # wide nets, then nets to keep short; fixed for the rest
+        subprocess.run(me + ['--pass', '0', hist_file], check=True, env=dict(os.environ, FIN_PRIO=net))
     for ps in range(1, passes + 1):
         if not drc(PCB)['unconnected_items']: break
-        subprocess.run(me + ['--pass', str(ps), hist_file], check=True)
+        env = dict(os.environ)
+        if ps > 1 and ps % 2 == 0:                     # even passes: place what is open with no overlap at all
+            env.update(FIN_HARD='1', FIN_ITERS='1')
+        elif ps > 1: env.setdefault('FIN_PFAC', '5')   # odd passes: negotiate again for what is still open
+        subprocess.run(me + ['--pass', str(ps), hist_file], check=True, env=env)
     for _ in range(20):
         if subprocess.run(me + ['--trim']).returncode == 0: break
+    if not drc(PCB)['unconnected_items']: subprocess.run(me + ['--fill'], check=True)
     d = drc(PCB)
     errs = [v for v in d['violations'] if v['severity'] == 'error']
     print(f'final: {len(d["unconnected_items"])} open connections, {len(errs)} rule errors: '

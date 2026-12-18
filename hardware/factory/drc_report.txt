@@ -1,345 +1,96 @@
 ** Drc report for totem_board_v1.kicad_pcb **
-** Created on 2026-12-18T01:03:25+0000 **
+** Created on 2026-12-18T12:35:43+0000 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 38 DRC violations **
-[starved_thermal]: Thermal relief connection to zone incomplete (layer B.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(20.8000 mm, 1.3625 mm): Pad 2 [GND] of C2 on B.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(14.6900 mm, 0.9750 mm): Pad 2 [GND] of C6 on F.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(4.3000 mm, 6.4000 mm): Pad 2 [GND] of C18 on F.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(4.7500 mm, 8.0500 mm): Pad 2 [GND] of SW3 on F.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer B.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(24.4000 mm, 3.4675 mm): Pad 2 [GND] of U4 on B.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(34.1200 mm, 4.7500 mm): Pad 2 [GND] of R21 on F.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer B.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(24.4000 mm, 7.5875 mm): Pad 2 [GND] of U5 on B.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer B.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(12.6900 mm, 10.1250 mm): Pad 2 [GND] of C7 on B.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(29.0500 mm, 3.2000 mm): Pad 2 [GND] of SW1 on F.Cu
-[starved_thermal]: Thermal relief connection to zone incomplete (layer F.Cu; zone min spoke count 2; actual 1)
-    Local override; error
-    @(-0.0250 mm, -0.0250 mm): Zone 'outer ground pour' [GND] on F.Cu and B.Cu, priority 0
-    @(7.4600 mm, 7.0400 mm): Pad 2 [GND] of C19 on F.Cu
-[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.2000 mm; actual 0.1180 mm)
-    Rule: board setup constraints edge; error
-    @(27.0000 mm, 11.0000 mm): Segment on Edge.Cuts
-    @(24.7992 mm, 10.8320 mm): Track [CHG_LED_A] on F.Cu, length 1.4211 mm
-[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.2000 mm; actual 0.1180 mm)
-    Rule: board setup constraints edge; error
-    @(27.0000 mm, 11.0000 mm): Segment on Edge.Cuts
-    @(16.2350 mm, 10.2500 mm): Track [CHG_LED_A] on F.Cu, length 0.8231 mm
-[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.2000 mm; actual 0.1180 mm)
-    Rule: board setup constraints edge; error
-    @(27.0000 mm, 11.0000 mm): Segment on Edge.Cuts
-    @(16.8170 mm, 10.8320 mm): Track [CHG_LED_A] on F.Cu, length 7.9822 mm
-[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.2000 mm; actual 0.1137 mm)
-    Rule: board setup constraints edge; error
-    @(27.0000 mm, 7.5000 mm): Segment on Edge.Cuts
-    @(25.8041 mm, 8.8227 mm): Track [CHG_LED_A] on F.Cu, length 1.4598 mm
-[copper_edge_clearance]: Board edge clearance violation (board setup constraints edge clearance 0.2000 mm; actual 0.1137 mm)
-    Rule: board setup constraints edge; error
-    @(27.0000 mm, 7.5000 mm): Segment on Edge.Cuts
-    @(26.8363 mm, 7.7905 mm): Track [CHG_LED_A] on F.Cu, length 1.8441 mm
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(20.3800 mm, 3.5000 mm): Polygon of U6 on F.Silkscreen
-    @(20.0600 mm, 1.5900 mm): Segment of U2 on F.Silkscreen
-[silk_overlap]: Silkscreen overlap
-    Rule: board setup constraints silk; warning
-    @(20.3800 mm, 3.5000 mm): Polygon of U6 on F.Silkscreen
-    @(20.0600 mm, 3.4100 mm): Segment of U2 on F.Silkscreen
-[silk_over_copper]: Silkscreen clipped by solder mask
+** Found 29 DRC violations **
+[copper_sliver]: Copper sliver (F.Cu)
     Local override; warning
-    @(15.9100 mm, 8.7500 mm): Circle of D2 on B.Silkscreen
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(4.7500 mm, 8.7500 mm): Footprint SW3
+    @(3.0000 mm, 9.2500 mm): Footprint SW3
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(22.0000 mm, 3.5000 mm): Footprint SPK-
+    @(33.3000 mm, 2.0000 mm): Footprint TP_RX
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(28.8000 mm, 2.0000 mm): Footprint TP_RX
+    @(24.7500 mm, 4.7500 mm): Footprint SPK+
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(23.2500 mm, 9.5000 mm): Footprint CHG+
+    @(31.8000 mm, 3.2500 mm): Footprint TP_3V3
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(19.2500 mm, 3.7500 mm): Footprint BAT+
+    @(12.7500 mm, 9.2500 mm): Footprint BAT-
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(30.0500 mm, 2.0000 mm): Footprint TP_TX
+    @(33.3000 mm, 3.5000 mm): Footprint TP_TX
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(35.8000 mm, 5.5000 mm): Footprint TP_GND
+    @(26.2500 mm, 9.7500 mm): Footprint CHG+
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(28.8000 mm, 7.7500 mm): Footprint TP_DP
+    @(31.8000 mm, 1.7500 mm): Footprint TP_IO0
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(28.8000 mm, 9.0000 mm): Footprint TP_DN
+    @(31.8000 mm, 7.5000 mm): Footprint TP_DP
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(11.5000 mm, 9.0000 mm): Footprint BAT-
+    @(24.7500 mm, 3.2500 mm): Footprint SPK-
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(28.8000 mm, 4.5000 mm): Footprint TP_EN
+    @(38.8000 mm, 5.5000 mm): Footprint TP_GND
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(28.8000 mm, 5.7500 mm): Footprint TP_IO0
+    @(16.7500 mm, 9.2500 mm): Footprint TOUCH
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(15.2500 mm, 9.0000 mm): Footprint TOUCH
+    @(19.5000 mm, 1.5000 mm): Footprint BAT+
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(28.8000 mm, 3.2500 mm): Footprint TP_3V3
+    @(31.8000 mm, 9.0000 mm): Footprint TP_DN
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(13.5000 mm, 9.0000 mm): Footprint CHG-
+    @(15.0000 mm, 9.2500 mm): Footprint CHG-
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(22.0000 mm, 5.0000 mm): Footprint SPK+
+    @(31.8000 mm, 4.7500 mm): Footprint TP_EN
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(35.4550 mm, 1.7500 mm): Via [GND] on F.Cu - B.Cu
+    @(21.8000 mm, 4.7500 mm): Via [AMP_SD] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(35.4550 mm, 9.2500 mm): Via [GND] on F.Cu - B.Cu
+    @(7.8000 mm, 9.8400 mm): Via [CAM_PWR_EN] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(6.5498 mm, 10.2200 mm): Via [VBAT_SENSE] on F.Cu - B.Cu
+    @(4.6000 mm, 7.4900 mm): Via [CAM_SIOD] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(8.7016 mm, 9.4836 mm): Via [TOUCH_PAD] on F.Cu - B.Cu
+    @(6.6000 mm, 5.5900 mm): Via [CAM_VSYNC] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(16.7500 mm, 5.3000 mm): Via [CAM_Y9] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(9.9000 mm, 4.1000 mm): Via [EN] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(7.8000 mm, 8.4900 mm): Via [I2S_LRCLK] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(14.8500 mm, 10.6000 mm): Via [LED_STAT] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(13.2500 mm, 1.4000 mm): Via [MIC_CLK] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(24.5000 mm, 7.1000 mm): Via [VSYS] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(21.8000 mm, 3.7500 mm): Via [AMP_GAIN] on F.Cu - B.Cu
+[via_dangling]: Via is not connected or connected on only one layer
+    Local override; warning
+    @(6.1000 mm, 7.4900 mm): Via [CAM_RESET] on F.Cu - B.Cu
 
-** Found 51 unconnected pads **
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(9.2250 mm, 7.7000 mm): Pad 13 [AMP_SD] of U1 on F.Cu
-    @(21.0625 mm, 5.0000 mm): Pad 4 [AMP_SD] of U6 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(4.7500 mm, 9.4500 mm): Pad 1 [BTN] of SW3 on F.Cu
-    @(9.2250 mm, 6.1000 mm): Pad 9 [BTN] of U1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(14.8500 mm, 2.0750 mm): Pad 44 [CAM_SIOC] of U1 on F.Cu
-    @(5.6000 mm, 7.0400 mm): Pad 5 [CAM_SIOC] of J1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(20.7500 mm, 5.3200 mm): Pad 1 [CAM_SIOC] of R11 on B.Cu
-    @(14.8500 mm, 2.0750 mm): Pad 44 [CAM_SIOC] of U1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(14.4500 mm, 2.0750 mm): Pad 45 [CAM_SIOD] of U1 on F.Cu
-    @(4.6000 mm, 7.0400 mm): Pad 3 [CAM_SIOD] of J1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(22.2500 mm, 1.5700 mm): Pad 1 [CAM_SIOD] of R10 on B.Cu
-    @(14.4500 mm, 2.0750 mm): Pad 45 [CAM_SIOD] of U1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(6.6000 mm, 7.0400 mm): Pad 7 [CAM_VSYNC] of J1 on B.Cu
-    @(15.2500 mm, 2.0750 mm): Pad 43 [CAM_VSYNC] of U1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(6.4300 mm, 5.7500 mm): Pad 1 [EN] of C9 on F.Cu
-    @(5.9300 mm, 8.0000 mm): Pad 1 [EN] of R1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(9.2250 mm, 4.1000 mm): Pad 4 [EN] of U1 on F.Cu
-    @(6.4300 mm, 5.7500 mm): Pad 1 [EN] of C9 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(9.2250 mm, 4.1000 mm): Pad 4 [EN] of U1 on F.Cu
-    @(28.1983 mm, 5.1017 mm): Track [EN] on B.Cu, length 1.1071 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(9.2250 mm, 6.5000 mm): Pad 10 [I2S_BCLK] of U1 on F.Cu
-    @(21.7500 mm, 2.8125 mm): Pad 16 [I2S_BCLK] of U6 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(9.2250 mm, 7.3000 mm): Pad 12 [I2S_DOUT] of U1 on F.Cu
-    @(21.0625 mm, 3.5000 mm): Pad 1 [I2S_DOUT] of U6 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(9.2250 mm, 4.5000 mm): Pad 5 [IO0] of U1 on F.Cu
-    @(5.9300 mm, 8.7500 mm): Pad 1 [IO0] of R2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(28.8319 mm, 5.7181 mm): Track [IO0] on B.Cu, length 0.0451 mm
-    @(9.2250 mm, 4.5000 mm): Pad 5 [IO0] of U1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(13.6800 mm, 10.0000 mm): Pad 1 [LED_STAT] of R19 on F.Cu
-    @(14.8500 mm, 8.9250 mm): Pad 27 [LED_STAT] of U1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(13.6500 mm, 2.0750 mm): Pad 47 [MIC_DATA] of U1 on F.Cu
-    @(23.9125 mm, 7.1960 mm): Pad 1 [MIC_DATA] of MK1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(7.4300 mm, 9.5000 mm): Pad 1 [TOUCH_IO] of R18 on F.Cu
-    @(9.2250 mm, 5.3000 mm): Pad 7 [TOUCH_IO] of U1 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(12.4500 mm, 2.0750 mm): Pad 50 [U0RX] of U1 on F.Cu
-    @(28.8000 mm, 2.0000 mm): Pad 1 [U0RX] of TP_RX on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(12.8500 mm, 2.0750 mm): Pad 49 [U0TX] of U1 on F.Cu
-    @(30.0500 mm, 2.0000 mm): Pad 1 [U0TX] of TP_TX on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(14.0500 mm, 8.9250 mm): Pad 25 [USB_DN] of U1 on F.Cu
-    @(28.8000 mm, 9.0000 mm): Track [USB_DN] on B.Cu, length 4.4487 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(14.4500 mm, 8.9250 mm): Pad 26 [USB_DP] of U1 on F.Cu
-    @(28.8000 mm, 7.7500 mm): Pad 1 [USB_DP] of TP_DP on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(9.2250 mm, 4.9000 mm): Track [VBAT_SENSE] on F.Cu, length 0.5997 mm
-    @(9.5700 mm, 10.3352 mm): Track [VBAT_SENSE] on F.Cu, length 0.3352 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(18.8563 mm, 9.0438 mm): Track [VSYS] on B.Cu, length 4.9001 mm
-    @(17.5500 mm, 3.6375 mm): Pad 1 [VSYS] of U2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(19.4500 mm, 9.6375 mm): Track [VSYS] on B.Cu, length 0.8396 mm
-    @(8.9300 mm, 10.0000 mm): Pad 1 [VSYS] of R6 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(19.2500 mm, 3.7500 mm): Pad 1 [VSYS] of BAT+ on B.Cu
-    @(19.4500 mm, 3.6375 mm): Pad 3 [VSYS] of U2 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(19.4500 mm, 3.6375 mm): Pad 3 [VSYS] of U2 on F.Cu
-    @(21.3200 mm, 1.7500 mm): Pad 2 [VSYS] of R17 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(19.4500 mm, 9.6375 mm): Track [VSYS] on B.Cu, length 0.8396 mm
-    @(19.4500 mm, 9.6375 mm): Track [VSYS] on F.Cu, length 0.3606 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(22.1500 mm, 6.2875 mm): Pad 1 [VSYS] of C26 on B.Cu
-    @(22.7500 mm, 6.7875 mm): Pad 1 [VSYS] of C27 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(22.1500 mm, 6.2875 mm): Pad 1 [VSYS] of C26 on B.Cu
-    @(22.7500 mm, 5.6875 mm): Pad 7 [VSYS] of U6 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(22.1500 mm, 6.2875 mm): Pad 1 [VSYS] of C26 on B.Cu
-    @(18.8211 mm, 5.9664 mm): Track [VSYS] on F.Cu, length 0.8894 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(22.7500 mm, 5.6875 mm): Pad 7 [VSYS] of U6 on F.Cu
-    @(23.2500 mm, 5.6875 mm): Pad 8 [VSYS] of U6 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(8.1000 mm, 7.0400 mm): Pad 1 [CAM_2V8] of C19 on F.Cu
-    @(8.6000 mm, 7.0400 mm): Pad 11 [CAM_2V8] of J1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(20.0000 mm, 5.1800 mm): Pad 2 [CAM_2V8] of R12 on B.Cu
-    @(21.0644 mm, 8.1601 mm): Track [CAM_2V8] on B.Cu, length 0.4810 mm
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(20.0000 mm, 5.1800 mm): Pad 2 [CAM_2V8] of R12 on B.Cu
-    @(8.6000 mm, 7.0400 mm): Pad 11 [CAM_2V8] of J1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(22.6844 mm, 1.2257 mm): Track [CAM_2V8] on B.Cu, length 0.9309 mm
-    @(25.3500 mm, 1.1925 mm): Pad 5 [CAM_2V8] of U4 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(25.3500 mm, 1.1925 mm): Pad 5 [CAM_2V8] of U4 on B.Cu
-    @(25.3500 mm, 1.1925 mm): Pad 1 [CAM_2V8] of C16 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(8.1000 mm, 7.0400 mm): Pad 10 [CAM_1V5] of J1 on B.Cu
-    @(8.1000 mm, 7.8400 mm): Pad 1 [CAM_1V5] of C23 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(25.3500 mm, 5.3125 mm): Pad 5 [CAM_1V5] of U5 on B.Cu
-    @(25.3500 mm, 5.3125 mm): Pad 1 [CAM_1V5] of C22 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(25.3500 mm, 5.3125 mm): Pad 1 [CAM_1V5] of C22 on F.Cu
-    @(8.1000 mm, 7.0400 mm): Pad 10 [CAM_1V5] of J1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(7.4300 mm, 8.7500 mm): Pad 1 [MIC_SEL] of R16 on F.Cu
-    @(22.7500 mm, 9.0700 mm): Pad 1 [MIC_SEL] of R15 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(22.0000 mm, 3.5000 mm): Pad 1 [SPK_N] of SPK- on B.Cu
-    @(23.9375 mm, 4.5000 mm): Pad 10 [SPK_N] of U6 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(5.1000 mm, 7.0400 mm): Pad 1 [CAM_AVDD] of C17 on F.Cu
-    @(5.1000 mm, 7.0400 mm): Pad 4 [CAM_AVDD] of J1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(5.1000 mm, 7.0400 mm): Pad 4 [CAM_AVDD] of J1 on B.Cu
-    @(20.7500 mm, 2.7650 mm): Pad 2 [CAM_AVDD] of FB1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(20.0000 mm, 5.8200 mm): Pad 1 [CAM_RESET] of R12 on B.Cu
-    @(6.1000 mm, 7.0400 mm): Pad 6 [CAM_RESET] of J1 on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(19.4500 mm, 6.2784 mm): Track [VBUS] on B.Cu, length 1.0841 mm
-    @(23.2500 mm, 9.5000 mm): Pad 1 [VBUS] of CHG+ on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(25.6800 mm, 4.5000 mm): Pad 1 [VBUS] of R5 on F.Cu
-    @(23.2500 mm, 9.5000 mm): Pad 1 [VBUS] of CHG+ on B.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(35.8550 mm, 3.1000 mm): Pad B4 [VBUS] of J3 on F.Cu
-    @(25.6800 mm, 4.5000 mm): Pad 1 [VBUS] of R5 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(35.8550 mm, 7.9000 mm): Pad B9 [VBUS] of J3 on F.Cu
-    @(35.8550 mm, 3.1000 mm): Pad B4 [VBUS] of J3 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(17.5500 mm, 7.3625 mm): Pad 5 [CHG_PROG] of U3 on F.Cu
-    @(20.7500 mm, 7.5700 mm): Pad 1 [CHG_PROG] of R4 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(12.9850 mm, 0.7500 mm): Pad 2 [LED_STAT_A] of D3 on F.Cu
-    @(14.3200 mm, 10.0000 mm): Pad 2 [LED_STAT_A] of R19 on F.Cu
-[unconnected_items]: Missing connection between items
-    Local override; error
-    @(8.7016 mm, 9.4836 mm): Via [TOUCH_PAD] on F.Cu - B.Cu
-    @(15.2500 mm, 9.0000 mm): Pad 1 [TOUCH_PAD] of TOUCH on B.Cu
+** Found 0 unconnected pads **
 
 ** Found 0 Footprint errors **
 

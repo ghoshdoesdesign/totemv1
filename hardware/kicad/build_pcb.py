@@ -102,6 +102,11 @@ DECAP_MAX = 2.0
 # antenna matching pads (not fitted by default): placed hard against the antenna pad they shunt
 RFPAD = {'C10': ('R3', '1'), 'C11': ('J2', '1')}
 TARGET = {**DECAP, **RFPAD}
+# parts placed next to a named part's pin on the given net, so their nets do not cross the board:
+# the camera pull-ups and ferrite at the camera connector, the mic select straps at the mic,
+# the regulator enable pull-down at the regulator, the battery divider's top resistor at the battery pad
+NEAR = {'R10': ('J1', 'CAM_SIOD'), 'R11': ('J1', 'CAM_SIOC'), 'R12': ('J1', 'CAM_RESET'), 'FB1': ('J1', 'CAM_AVDD'),
+        'R15': ('MK1', 'MIC_SEL'), 'R16': ('MK1', 'MIC_SEL'), 'R8': ('U4', 'CAM_PWR_EN'), 'R6': ('BAT+', 'VSYS')}
 BACK_PASSIVE_NETS = {'CAM_2V8', 'CAM_AVDD', 'CAM_1V5', 'CAM_1V5_EN', 'CAM_SIOD', 'CAM_SIOC', 'CAM_RESET',
                      'CAM_PWDN', 'PRIV_LED_A'}
 TAIL_REFS = {'J3', 'SW1', 'SW2', 'R20', 'R21'} | {r for r in ['TP_3V3', 'TP_EN', 'TP_IO0', 'TP_TX', 'TP_RX',
@@ -192,7 +197,8 @@ def main():
     ds.SetBoardThickness(MM(0.8))
     # proposed rules: confirm against the chosen factory's published capabilities before ordering
     ds.m_TrackMinWidth = MM(0.1); ds.m_MinClearance = MM(0.1)
-    ds.m_ViasMinSize = MM(0.4); ds.m_MinThroughDrill = MM(0.2)
+    ds.m_ViasMinSize = MM(0.25); ds.m_MinThroughDrill = MM(0.15)   # JLCPCB multilayer minimums (capabilities page, 2026-12-18)
+    ds.m_HoleToHoleMin = MM(0.2)
     ds.m_CopperEdgeClearance = MM(0.2)
     ds.m_HoleClearance = MM(0.15)  # USB-C footprint: its own pads sit 0.18 mm from its locating holes
     nc = ds.m_NetSettings.GetDefaultNetclass()
@@ -264,9 +270,15 @@ def main():
     u1p = [p.GetBoundingBox() for p in fps['U1'].Pads()]
     ring = grow((min(b.GetLeft() for b in u1p) / 1e6, min(b.GetTop() for b in u1p) / 1e6,
                  max(b.GetRight() for b in u1p) / 1e6, max(b.GetBottom() for b in u1p) / 1e6), U1_RING)
+    # back-side strip left of U1's lower left pins, kept free of parts: route_pcb.corner_fan() stacks
+    # those pins' vias there (U1's left pin column sits over J1's contacts)
+    x_edge = min(b.GetLeft() for b in u1p) / 1e6
+    j1b = max(p.GetBoundingBox().GetBottom() for p in fps['J1'].Pads() if p.GetNumber().isdigit()) / 1e6
+    lane = (x_edge - 1.45, j1b + 0.05, x_edge - 0.55, j1b + 2.6)
     def blocked(ref, r, side):
         own = ref in TARGET and TARGET[ref][0] == 'U1' or ref in RFPAD or ref in ('U2', 'U3', 'U6', 'MK1')
         if side == 'F' and not own and overlap(r, ring): return True
+        if side == 'B' and ref not in TARGET and overlap(r, lane): return True
         g = 0 if ref in TARGET else PART_GAP
         return any(overlap(grow(r, g), q) for _, q in placed[side])
 
@@ -290,6 +302,10 @@ def main():
     dorder = list(DECAP)
     rest.sort(key=lambda r: (rank(r), dorder.index(r) if r in DECAP else 0, 0 if r.startswith('C') else 1, r))
     def anchor(ref):
+        if ref in NEAR and os.environ.get('NEAR', '1') == '1':
+            other, n = NEAR[ref]
+            for opin, on in pins.get(other, {}).items():
+                if on == n and (other in FIXED or other in done) and pad_xy(other, opin): return pad_xy(other, opin)
         best = None
         for pin, n in pins[ref].items():
             if n in ('GND', 'NC'): continue

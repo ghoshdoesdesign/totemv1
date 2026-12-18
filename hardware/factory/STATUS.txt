@@ -1,13 +1,32 @@
-NOT FOR ORDER
+DRC CLEAN, ON HOLD: 2 layout rule(s) not met; the owner accepts or changes them before any order
 
-DRC: 15 errors, 51 unconnected items
-  starved_thermal (error): 10
-  copper_edge_clearance (error): 5
-  silk_overlap (warning): 2
-  silk_over_copper (warning): 1
+DRC: 0 errors, 0 unconnected items
+  copper_sliver (warning): 1
   lib_footprint_issues (warning): 16
-  via_dangling (warning): 4
-  unconnected_items (error): 51
+  via_dangling (warning): 12
+
+Layout rules (kicad/check_layout_rules.py):
+  NOTE  Outline: 46.9 x 11.1 mm overall including the snap-off tail; main board 30.1 x 11.0 mm after snapping (tail 16 mm + 0.8 mm slot)
+  PASS  Layers: 4 copper layers, 0.80 mm
+  PASS  Layer 2 ground plane: 0 tracks on layer 2, zone nets ['GND'], filled as 1 piece(s)
+  PASS  Chip footprint: LGA-56-1EP_7x7mm_P0.4mm_EP4x4mm (Espressif library), 6 ground vias in the centre pad
+  PASS  Antenna trace length: U1.1->R3 1.26 + R3 pad to pad 0.64 + R3->J2.1 1.68 = 3.58 mm (limit 5)
+  NOTE  Antenna trace width: [0.2] mm: placeholder, replace with the 50 ohm width from the factory calculator for the ordered 4-layer 0.8 mm stack-up
+  NOTE  Antenna matching pad C11: reached by a 1.61 mm stub from J2 (no room beside J2)
+  PASS  Nothing routed beneath the antenna trace: 0 other-net tracks or vias within 0.3 mm on layers 3-4 []
+  FAIL  Ground beside the antenna trace: top-layer ground found at 11 of 24 sample points 0.35 mm either side
+  PASS  Decoupling within 2 mm of its chip pin: 17 of 17 within 2.0 mm (distance in the board plane, pad centre to pad centre)
+  NOTE  Camera supply capacitors at J1 (connector, not a chip): C19->J1.11 1.60 mm (same side); C23->J1.10 1.40 mm (back); C17->J1.4 0.00 mm (back); C18->J1.4 0.80 mm (back)
+  PASS  J1 along a long edge: J1 rotation 0 deg, its long axis along the board length
+  PASS  CAM_XCLK away from the antenna trace: nearest track end 4.2 mm from it
+  PASS  CAM_PCLK away from the antenna trace: nearest track end 4.8 mm from it
+  FAIL  Camera data lines matched within 5 mm: spread 7.6 mm (Y2 2.7, Y3 2.7, Y4 2.7, Y5 2.7, Y6 2.7, Y7 2.7, Y8 2.7, Y9 10.3), vias counted as 0.8 mm
+  NOTE  Connector direction: print the board 1:1 and lay the real camera cable on J1 before ordering
+  PASS  Microphone hole: 1 sound-port hole(s) from Knowles footprint; 5.4 mm from the nearest speaker pad (reported; as far as placement allows)
+  PASS  Speaker traces at least 0.3 mm: min width 0.30 mm; lengths SPK_P 4.5, SPK_N 7.2 mm
+  PASS  Battery traces at least 0.4 mm: VSYS min 0.40 mm over 67 segments; BAT- ground stubs [0.4] mm to plane vias
+  NOTE  Touch pad: board pad 1.2 x 1.0 mm is a wire pad for the 6-8 mm touch plate on the outer face; no plate on this board
+  12 pass, 2 fail, 6 notes
 
 Before any order: the layout-rule check (kicad/check_layout_rules.py), the 1:1 camera-cable
 check on the printed page, JLCPCB stock for every BOM line (part numbers are blank),

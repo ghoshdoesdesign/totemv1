@@ -43,3 +43,24 @@ chip pin sit within 2 mm of it (`kicad/check_layout_rules.py`).
 capacitance on the datasheet of the 0201 part chosen for each rail (VSYS up to 4.2 V).
 0201 parts are hard to rework by hand.
 To undo, restore the `pkg` line in `design.py`.
+
+## 3. Layout: 30 mm board, small vias, vias in pads, parts moved — 2026-12-18
+
+No change to `design.py`, the netlist or the parts list. Listed here because it changes what is ordered.
+
+**Why.** The 27 x 11 mm board could not be routed (28 connections open at best). The owner agreed
+to 30 mm. That alone still left 17 open.
+
+**Change.**
+- Main board 30.0 x 11.0 mm (`BOARD_LEN` in `kicad/build_pcb.py`).
+- Vias 0.35 mm pad / 0.15 mm hole (were 0.4 / 0.2), and vias allowed inside pads (`ROUTE` in
+  `kicad/route_pcb.py`). From JLCPCB's capabilities page, read 2026-12-18.
+- Layer 3 carries signals with a 3.3 V fill; layer 2 stays the unbroken ground plane.
+- R6, R8, R10, R11, R12, R15, R16 and FB1 are placed next to the part they serve (`NEAR` in `build_pcb.py`).
+
+**Result.** 0 connections open, 0 design-rule errors, netlist match. Two layout rules are not met
+(camera data length match 7.6 mm against 5; ground on one side only of the antenna track):
+see `REVIEW_SHEET.md`.
+
+**To confirm.** JLCPCB's price for 0.15 mm holes and for the via-in-pad process. The shell and
+assembly model still show the shorter board.
