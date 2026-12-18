@@ -17,7 +17,7 @@ ESP = os.path.join(HW, 'lib', 'Espressif.pretty')
 MM = pcbnew.FromMM
 
 # ---------- outline (mm) ----------
-L = float(os.environ.get('BOARD_LEN', '25.0'))   # main board length
+L = float(os.environ.get('BOARD_LEN', '27.0'))   # main board length
 W = 11.0                                          # main board width
 TAIL = 16.0                                       # snap-off USB tail length
 GAP = 0.8                                         # routed slot width between board and tail

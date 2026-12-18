@@ -1,0 +1,14 @@
+NOT FOR ORDER
+
+DRC: 15 errors, 51 unconnected items
+  starved_thermal (error): 10
+  copper_edge_clearance (error): 5
+  silk_overlap (warning): 2
+  silk_over_copper (warning): 1
+  lib_footprint_issues (warning): 16
+  via_dangling (warning): 4
+  unconnected_items (error): 51
+
+Before any order: the layout-rule check (kicad/check_layout_rules.py), the 1:1 camera-cable
+check on the printed page, JLCPCB stock for every BOM line (part numbers are blank),
+rotation check in JLCPCB's placement preview, and the designer review.

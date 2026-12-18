@@ -19,8 +19,8 @@ import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HW = os.path.dirname(HERE)
-PCB = os.path.join(HERE, 'totem_board_v1.kicad_pcb')
-OUT = os.path.join(HW, 'factory')
+PCB = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'totem_board_v1.kicad_pcb')
+OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HW, 'factory')
 LAYERS = ['F.Cu', 'In1.Cu', 'In2.Cu', 'B.Cu', 'F.Paste', 'B.Paste', 'F.Silkscreen', 'B.Silkscreen',
           'F.Mask', 'B.Mask', 'Edge.Cuts']
 

@@ -33,7 +33,8 @@ ROUTE = {
     'via': (0.40, 0.20),   # diameter, drill
     'u1_ep_vias': 3,       # N x N ground vias in U1's centre pad (via in pad: order filled and capped)
     'u6_ep_vias': 2,
-    'bat_vias': 2,         # ground vias at each of BAT- and CHG-
+    'bat_vias': 2,
+    'plane3': os.environ.get('PLANE3', '3V3'),   # layer 3 as a plane for this net ('' = layer 3 routes signals)         # ground vias at each of BAT- and CHG-
     'passes': int(os.environ.get('ROUTE_PASSES', '200')),
     'timeout': os.environ.get('ROUTE_TIMEOUT', '00:20:00'),   # Freerouting 2.1 does not always stop at max_passes
 }
@@ -128,7 +129,7 @@ def checker(board, gap=0.10, own_gap=0.05, mic_gap=0.6, edge=0.2):
     return via_ok, stub_ok, vias, tracks
 
 
-def ground_fanout(board, gnd, skip, own_gap=0.05):
+def ground_fanout(board, gnd, skip, own_gap=0.05, netname='GND'):
     """One ground via beside every surface ground pad, joined by a short locked track,
     so each ground pad reaches the layer-2 plane before autorouting."""
     via_ok, stub_ok, vias, tracks = checker(board)
@@ -136,7 +137,7 @@ def ground_fanout(board, gnd, skip, own_gap=0.05):
     vr = MM(ROUTE['via'][0]) // 2
     placed, failed = 0, []
     for p in pads:
-        if p.GetNetname() != 'GND' or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD: continue
+        if p.GetNetname() != netname or p.GetAttribute() != pcbnew.PAD_ATTRIB_SMD: continue
         ref = p.GetParentFootprint().GetReference()
         if (ref, p.GetNumber()) in skip: continue
         heavy = ref in ('BAT-', 'CHG-')
@@ -152,13 +153,13 @@ def ground_fanout(board, gnd, skip, own_gap=0.05):
         cands.sort(key=lambda t: t[0])
         got = 0
         for _, q in cands:
-            if via_ok(q, 'GND', p) and stub_ok(c, q, layer, w, 'GND'):
+            if via_ok(q, netname, p) and stub_ok(c, q, layer, w, netname):
                 vias.append(add_via(board, q, gnd))
                 tracks.append(add_track(board, c, q, gnd, w, layer))
                 placed += 1; got += 1
                 if got == want: break
         if got < want: failed.append(f'{ref}.{p.GetNumber()}')
-    print(f'ground fanout: {placed} vias; pads left to the router: {failed or "none"}')
+    print(f'{netname} fanout: {placed} vias; pads left to the router: {failed or "none"}')
 
 
 def camera_fan(board):
@@ -196,6 +197,17 @@ def camera_fan(board):
         for p, q in zip(path_f, path_f[1:]): tracks.append(add_track(board, p, q, net, w, pcbnew.F_Cu))
         done.append(f'{n} {pcbnew.ToMM(best[0]):.2f}')
     print(f'camera fan: {len(done)} lines [{", ".join(done)}]; left to the router: {left or "none"}')
+
+
+def apply_classes(board):
+    ns = board.GetDesignSettings().m_NetSettings
+    for name, (w, cl, nets) in ROUTE['classes'].items():
+        nc = pcbnew.NETCLASS(name)
+        nc.SetTrackWidth(MM(w)); nc.SetClearance(MM(cl))
+        nc.SetViaDiameter(MM(ROUTE['via'][0])); nc.SetViaDrill(MM(ROUTE['via'][1]))
+        ns.SetNetclass(name, nc)
+        for n in nets: ns.SetNetclassPatternAssignment(n, name)
+    board.SynchronizeNetsAndNetClasses(True)
 
 
 def keepout(board, tracks, layers, margin):
@@ -238,20 +250,13 @@ def pour(board, net, layers, priority, name):
 def main():
     jar = os.environ.get('FREEROUTING_JAR')
     if not jar or not os.path.exists(jar): sys.exit('set FREEROUTING_JAR to the Freerouting 2.1 jar')
+    # always start from a fresh placement (build_pcb.py is deterministic)
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'build_pcb.py')], capture_output=True, text=True)
+    if r.returncode: sys.exit('build_pcb.py failed:\n' + r.stdout + r.stderr)
     board = pcbnew.LoadBoard(PCB)
-    for t in list(board.GetTracks()): board.Remove(t)            # start from an unrouted board
-    for z in list(board.Zones()):
-        if z.GetIsRuleArea() or z.GetLayer() != pcbnew.In1_Cu: board.Remove(z)
 
     # ---- 1. net classes ----
-    ns = board.GetDesignSettings().m_NetSettings
-    for name, (w, cl, nets) in ROUTE['classes'].items():
-        nc = pcbnew.NETCLASS(name)
-        nc.SetTrackWidth(MM(w)); nc.SetClearance(MM(cl))
-        nc.SetViaDiameter(MM(ROUTE['via'][0])); nc.SetViaDrill(MM(ROUTE['via'][1]))
-        ns.SetNetclass(name, nc)
-        for n in nets: ns.SetNetclassPatternAssignment(n, name)
-    board.SynchronizeNetsAndNetClasses(True)
+    apply_classes(board)
 
     # ---- 2. layer 2: ground plane over the whole outline (board, bridge and tail) ----
     board.SetLayerType(pcbnew.In1_Cu, pcbnew.LT_POWER)
@@ -293,6 +298,11 @@ def main():
     via_grid(board, 'U6', '17', ROUTE['u6_ep_vias'], gnd, ok)
     camera_fan(board)
     ground_fanout(board, gnd, skip={('U1', '57'), ('U6', '17')})
+    if ROUTE['plane3']:
+        pn = board.FindNet(ROUTE['plane3'])
+        board.SetLayerType(pcbnew.In2_Cu, pcbnew.LT_POWER)
+        z = pour(board, pn, (pcbnew.In2_Cu,), 0, f'layer 3 {ROUTE["plane3"]} plane')
+        ground_fanout(board, pn, skip=set(), netname=ROUTE['plane3'])
     if os.environ.get('ROUTE_STOP') == 'fanout':
         board.Save(os.environ['ROUTE_OUT']); return
 
@@ -314,7 +324,7 @@ def main():
     # ---- 6. outer ground pours, fill ----
     pour(board, gnd, (pcbnew.F_Cu, pcbnew.B_Cu), 0, 'outer ground pour')
     pcbnew.ZONE_FILLER(board).Fill(board.Zones())
-    board.Save(PCB)
+    pcbnew.SaveBoard(PCB, board)          # also writes the project file (rules and net classes)
     print('routed; log', log)
 
 

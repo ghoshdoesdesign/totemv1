@@ -35,7 +35,7 @@ def main():
     # ---- outline ----
     bb = b.GetBoardEdgesBoundingBox()
     say('NOTE', 'Outline', f'{mm(bb.GetWidth()):.1f} x {mm(bb.GetHeight()):.1f} mm overall including the snap-off tail; '
-        f'main board 25.0 x 11.0 mm after snapping')
+        f'main board {mm(bb.GetWidth()) - 16.8:.1f} x 11.0 mm after snapping (tail 16 mm + 0.8 mm slot)')
 
     # ---- layers ----
     n = b.GetCopperLayerCount(); th = mm(b.GetDesignSettings().GetBoardThickness())
@@ -147,7 +147,7 @@ def main():
         for t in by_net[net]:
             for r in rf:
                 for pt in (t.GetStart(), t.GetEnd()):
-                    x = mm(r.GetEffectiveShape().GetSeg().Distance(pt))
+                    x = mm(pcbnew.SEG(r.GetStart(), r.GetEnd()).Distance(pt))
                     dm = x if dm is None else min(dm, x)
         say('PASS' if dm is not None and dm >= 2.0 else 'FAIL', f'{net} away from the antenna trace',
             f'nearest track end {dm:.1f} mm from it' if dm is not None else 'not routed')
