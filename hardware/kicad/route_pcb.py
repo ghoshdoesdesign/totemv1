@@ -44,10 +44,7 @@ ROUTE = {
     # Holes under 0.2 mm cost more: pick the matching via size option when ordering.
     'via': tuple(float(x) for x in os.environ.get('ROUTE_VIA', '0.35,0.15').split(',')),   # diameter, drill
     # vias inside pads (JLCPCB via-in-pad: filled and capped, via diameters 0.15 to 0.55 mm)
-    # J1 contacts under U1's left pin column: corner_fan() plans that corner; these contacts are
-    # then left to the routers
-    'no_escape': set(os.environ.get('ROUTE_NO_ESCAPE',
-                     'J1.8,J1.9,J1.10,J1.11,J1.12').split(',')),
+    'no_escape': set(x for x in os.environ.get('ROUTE_NO_ESCAPE', '').split(',') if x),   # 'J1.8,...': contacts left to the routers
     'plane_gap': 0.10,     # layer 2 plane to other nets' vias, mm
     'via_in_pad': os.environ.get('ROUTE_VIP', '1') == '1',
     'u1_ep_vias': 3,       # N x N ground vias in U1's centre pad (via in pad: order filled and capped)
@@ -197,39 +194,28 @@ def ground_fanout(board, gnd, skip, own_gap=0.05, netname='GND'):
 
 
 def camera_fan(board):
-    """Camera lines whose J1 contact (back) sits under the U1 pin it goes to (front): one via
-    between J1's contact row and U1's pin row, a short back track and a short front track.
-    Floor plan B puts U1 pins 15-24 over J1 pins 13-22, in the same order."""
+    """Camera lines whose U1 pin faces its J1 contact across the gap between the two parts (both on
+    the front): one short track on layer 1, straight out of the pin, one slanted piece, straight
+    into the contact. U1 pins 15-24 face J1 pins 13-22 in the same order, so the tracks nest."""
     via_ok, stub_ok, vias, tracks = checker(board)
     u1 = {}
     for p in board.FindFootprintByReference('U1').Pads():
         if p.GetNumber(): u1.setdefault(p.GetNetname(), []).append(p)
     w = MM(0.1); done, left = [], []
-    for jp in sorted(board.FindFootprintByReference('J1').Pads(), key=lambda p: p.GetPosition().x):
+    for jp in sorted(board.FindFootprintByReference('J1').Pads(), key=lambda p: p.GetPosition().y):
         n = jp.GetNetname()
         if n in ('', 'GND') or n not in u1: continue
         up = min(u1[n], key=lambda p: (p.GetPosition() - jp.GetPosition()).EuclideanNorm())
-        if (up.GetPosition() - jp.GetPosition()).EuclideanNorm() > MM(3): left.append(n); continue
-        a, c = jp.GetPosition(), up.GetPosition()
-        best = None
-        for i in range(-10, 11):
-            for k in range(1, 20):                     # via between the two pads, on a 0.05 mm x grid
-                v = V(a.x + i * MM(0.05), a.y + (c.y - a.y) * k / 20)
-                for mid in (None, V(c.x, v.y + MM(0.4))):
-                    path_f = [v, c] if mid is None else [v, mid, c]
-                    L = (v - a).EuclideanNorm() + sum((q - p).EuclideanNorm() for p, q in zip(path_f, path_f[1:]))
-                    if best and L >= best[0]: continue
-                    if not via_ok(v, n): continue
-                    if not stub_ok(a, v, pcbnew.B_Cu, w, n): continue
-                    if not all(stub_ok(p, q, pcbnew.F_Cu, w, n) for p, q in zip(path_f, path_f[1:])): continue
-                    best = (L, v, path_f)
-        if not best: left.append(n); continue
-        _, v, path_f = best
-        net = jp.GetNet()
-        vias.append(add_via(board, v, net))
-        tracks.append(add_track(board, a, v, net, w, pcbnew.B_Cu))
-        for p, q in zip(path_f, path_f[1:]): tracks.append(add_track(board, p, q, net, w, pcbnew.F_Cu))
-        done.append(f'{n} {pcbnew.ToMM(best[0]):.2f}')
+        a, c = up.GetPosition(), jp.GetPosition()
+        if abs(c.y - a.y) > MM(1.5) or not 0 < c.x - a.x < MM(3): continue      # not a facing pair
+        xa = up.GetBoundingBox().GetRight() + MM(0.12)     # leave the pin straight
+        xb = jp.GetBoundingBox().GetLeft() - MM(0.12)      # enter the contact straight
+        path = [a, V(xa, a.y), V(xb, c.y), c]
+        if all(stub_ok(p, q, pcbnew.F_Cu, w, n) for p, q in zip(path, path[1:])):
+            for p, q in zip(path, path[1:]): tracks.append(add_track(board, p, q, jp.GetNet(), w, pcbnew.F_Cu))
+            L = sum((q - p).EuclideanNorm() for p, q in zip(path, path[1:]))
+            done.append(f'{n} {pcbnew.ToMM(L):.2f}')
+        else: left.append(n)
     print(f'camera fan: {len(done)} lines [{", ".join(done)}]; left to the router: {left or "none"}')
 
 
@@ -331,7 +317,8 @@ def row_escape(board, ref, skip=('', 'GND')):
     fp = board.FindFootprintByReference(ref)
     layer = pcbnew.B_Cu if fp.IsFlipped() else pcbnew.F_Cu
     w = MM(0.1); done, left = 0, []
-    row = sorted([p for p in fp.Pads() if p.GetNumber().isdigit()], key=lambda p: p.GetPosition().x)
+    row = sorted([p for p in fp.Pads() if p.GetNumber().isdigit()], key=lambda p: (p.GetPosition().x, p.GetPosition().y))
+    bb0 = row[0].GetBoundingBox(); along_x = bb0.GetWidth() > bb0.GetHeight()     # the contacts' long direction
     for k, p in enumerate(row):
         n = p.GetNetname()
         if n in skip or n.startswith('unconnected') or f'{ref}.{p.GetNumber()}' in ROUTE['no_escape']: continue
@@ -339,7 +326,7 @@ def row_escape(board, ref, skip=('', 'GND')):
         if any(t.GetNetname() == n and (sh.Collide(pcbnew.SEG(t.GetStart(), t.GetStart()), 0) or
                                         sh.Collide(pcbnew.SEG(t.GetEnd(), t.GetEnd()), 0)) for t in tracks):
             continue
-        pc = p.GetPosition(); half = p.GetBoundingBox().GetHeight() / 2
+        pc = p.GetPosition(); half = (p.GetBoundingBox().GetWidth() if along_x else p.GetBoundingBox().GetHeight()) / 2
         s = 1 if k % 2 else -1
         offs = []
         if ROUTE['via_in_pad']:
@@ -347,54 +334,13 @@ def row_escape(board, ref, skip=('', 'GND')):
         for d in (0.30, 0.80, 1.30):
             offs += [s * (half + MM(d)), -s * (half + MM(d))]
         for o in offs:
-            q = V(pc.x, int(pc.y + o))
+            q = V(int(pc.x + o), pc.y) if along_x else V(pc.x, int(pc.y + o))
             if via_ok(q, n, p) and stub_ok(pc, q, layer, w, n):
                 vias.append(add_via(board, q, p.GetNet()))
                 if abs(o) > half: tracks.append(add_track(board, pc, q, p.GetNet(), w, layer))
                 done += 1; break
         else: left.append(f'{ref}.{p.GetNumber()} {n}')
     print(f'{ref} contact escapes: {done} vias; left to the router: {left or "none"}', flush=True)
-
-
-def corner_fan(board, pins=('14', '13', '12', '11', '10'), col_gap=1.10, pitch=0.45, lane=0.2):
-    """U1's lower left pins sit over J1's contacts, so they cannot drop a via beside themselves.
-    Planned by hand instead: their vias stack in one column just below J1's contact row, and their
-    front tracks nest (the lowest pin takes the lowest via). J1.11 joins C19.1 straight below it."""
-    via_ok, stub_ok, vias, tracks = checker(board)
-    w = MM(0.1); done, left = 0, []
-    j1 = [p for p in board.FindFootprintByReference('J1').Pads() if p.GetNumber().isdigit()]
-    row_bottom = max(p.GetBoundingBox().GetBottom() for p in j1)
-    u = {n: pad(board, 'U1', n) for n in pins}
-    x_edge = min(p.GetBoundingBox().GetLeft() for p in u.values())
-    vx = x_edge - MM(col_gap)
-    r = MM(ROUTE['via'][0]) // 2
-    y0 = row_bottom + MM(0.1) + r + MM(0.075)
-    k = len(pins)
-    for i, n in enumerate(pins):                      # i = 0: lowest pin, lowest via, innermost lane
-        p = u[n]; net = p.GetNetname(); pc = p.GetPosition()
-        q = V(vx, y0 + (k - 1 - i) * MM(pitch))
-        xl = x_edge - MM(0.15) - i * MM(lane)
-        if i == k - 1:                                # top pin: down the via column itself
-            path = [pc, V(x_edge - MM(0.1), pc.y), V(x_edge - MM(0.2), pc.y + MM(0.1)), V(vx + MM(0.1), pc.y + MM(0.1)),
-                    V(vx, pc.y + MM(0.2)), q]
-        else:
-            path = [pc, V(xl + (pc.y > q.y) * 0, pc.y), V(xl, q.y) if abs(q.y - pc.y) > MM(0.05) else V(xl, pc.y), q]
-            # 45 degree corners
-            a, b_, c = path[1], path[2], path[3]
-            d = min(MM(0.1), abs(b_.y - a.y) // 2)
-            sgn = 1 if b_.y > a.y else -1
-            path = [pc, V(a.x + d, a.y), V(a.x, a.y + sgn * d), V(b_.x, b_.y - sgn * d), V(b_.x - d, b_.y), q]
-        ok = via_ok(q, net, p) and all(stub_ok(a, b_, pcbnew.F_Cu, w, net) for a, b_ in zip(path, path[1:]) if a != b_)
-        if not ok: left.append(f'U1.{n} {net}'); continue
-        vias.append(add_via(board, q, p.GetNet()))
-        for a, b_ in zip(path, path[1:]):
-            if a != b_: tracks.append(add_track(board, a, b_, p.GetNet(), w, pcbnew.F_Cu))
-        done += 1
-    a, c = pad(board, 'J1', '11'), pad(board, 'C19', '1')
-    if a.GetNetname() == c.GetNetname() and stub_ok(a.GetPosition(), c.GetPosition(), pcbnew.B_Cu, MM(0.15), a.GetNetname()):
-        tracks.append(add_track(board, a.GetPosition(), c.GetPosition(), a.GetNet(), MM(0.15), pcbnew.B_Cu)); done += 1
-    else: left.append('J1.11 to C19.1')
-    print(f'corner fan: {done} of {k + 1} placed; left to the router: {left or "none"}', flush=True)
 
 
 def apply_classes(board):
@@ -521,7 +467,6 @@ def main():
     via_grid(board, 'U1', '57', ROUTE['u1_ep_vias'], gnd, ok)
     via_grid(board, 'U6', '17', ROUTE['u6_ep_vias'], gnd, ok)
     camera_fan(board)
-    corner_fan(board)
     row_escape(board, 'J1')
     for ref in ROUTE['escape']: pin_escape(board, ref)
     ground_fanout(board, gnd, skip={('U1', '57'), ('U6', '17')})

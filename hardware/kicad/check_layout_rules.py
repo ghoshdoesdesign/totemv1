@@ -34,8 +34,13 @@ def main():
 
     # ---- outline ----
     bb = b.GetBoardEdgesBoundingBox()
+    import json
+    o = json.load(open(os.path.join(HERE, '..', 'mech', 'board_outline.json')))
+    xs = [q[0] for q in o['main']]; ys = [q[1] for q in o['main']]
+    main_w, main_h = max(xs) - min(xs), max(ys) - min(ys)
     say('NOTE', 'Outline', f'{mm(bb.GetWidth()):.1f} x {mm(bb.GetHeight()):.1f} mm overall including the snap-off tail; '
-        f'main board {mm(bb.GetWidth()) - 16.8:.1f} x 11.0 mm after snapping (tail 16 mm + 0.8 mm slot)')
+        f'main board {main_w:.1f} x {main_h:.1f} mm after snapping, {o["area"]:.0f} mm2, shaped to the shell cavity '
+        f'(mech/shell_fit.py)')
 
     # ---- layers ----
     n = b.GetCopperLayerCount(); th = mm(b.GetDesignSettings().GetBoardThickness())
@@ -143,8 +148,11 @@ def main():
 
     # ---- camera ----
     j1 = b.FindFootprintByReference('J1')
-    say('PASS' if j1.GetOrientationDegrees() % 180 == 0 else 'FAIL', 'J1 along a long edge',
-        f'J1 rotation {j1.GetOrientationDegrees():.0f} deg, its long axis along the board length')
+    along_len = j1.GetOrientationDegrees() % 180 == 0
+    j1_len = 15.2; edge = main_w if along_len else main_h
+    say('PASS' if edge >= max(main_w, main_h) else 'FAIL', 'J1 along a long edge',
+        f'J1 (about {j1_len} mm long) lies along the camera-end edge, which is {edge:.1f} mm; the longer side of the board is '
+        f'{max(main_w, main_h):.1f} mm. The flat cable cannot twist, so J1 must be parallel to the camera face at the end of the shell')
     for net in ('CAM_XCLK', 'CAM_PCLK'):
         dm = None
         for t in by_net[net]:

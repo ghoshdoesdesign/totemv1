@@ -3,11 +3,15 @@
     /usr/bin/python3 build_pcb.py            # writes totem_board_v1.kicad_pcb
 
 Connectivity comes only from ../totem_board_v1_netlist.csv; this script decides
-footprints, the outline, the layer stack and part placement. Parts sit on both
-sides: the camera connector J1, the camera regulators and camera passives on the
-back, everything else on the front. Tracks are not routed yet.
+footprints, the layer stack and part placement. The outline comes from
+../mech/board_outline.json (written by ../mech/shell_fit.py from the shell's inside profile):
+board x and y are the shell drawing's X and Z, seen from the board's front, which faces the
+shell floor. Parts sit on both sides: the camera connector J1 (opening towards the camera),
+the camera regulators and camera passives on the back, everything else on the front.
+Tracks are not routed yet.
 """
-import csv, math, os, re, sys
+import csv, json, math, os, re, sys
+import numpy as np
 import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,12 +21,38 @@ ESP = os.path.join(HW, 'lib', 'Espressif.pretty')
 MM = pcbnew.FromMM
 
 # ---------- outline (mm) ----------
-L = float(os.environ.get('BOARD_LEN', '30.0'))   # main board length
-W = 11.0                                          # main board width
-TAIL = 16.0                                       # snap-off USB tail length
-GAP = 0.8                                         # routed slot width between board and tail
-BRIDGE = (3.5, 7.5)                               # y range of the bridge that carries tracks across the slot
-EDGE = 0.25                                       # courtyard to board edge
+OUTLINE = json.load(open(os.path.join(HW, 'mech', 'board_outline.json')))
+MAIN = [tuple(p) for p in OUTLINE['main']]         # main board corners
+TX0, TY0, TX1, TY1 = OUTLINE['tail']               # snap-off USB tail, at the speaker end
+BX0, BY0, BX1, BY1 = OUTLINE['bridge']             # the bridge that carries tracks across the slot
+X0, X1 = min(x for x, _ in MAIN), max(x for x, _ in MAIN)
+Y0, Y1 = min(y for _, y in MAIN), max(y for _, y in MAIN)
+CX, CY = (X0 + X1) / 2, (Y0 + Y1) / 2
+EDGE = 0.25                                        # courtyard to board edge
+
+
+def poly_mask(poly, x0, y0, nx, ny, g):
+    """Cells of a grid (pitch g, origin x0, y0) whose centres lie inside the polygon."""
+    xs = x0 + (np.arange(nx) + 0.5) * g; ys = y0 + (np.arange(ny) + 0.5) * g
+    gx, gy = np.meshgrid(xs, ys); m = np.zeros(gx.shape, bool)
+    for (ax, ay), (bx, by) in zip(poly, poly[1:] + poly[:1]):
+        if ay == by: continue
+        hit = ((ay > gy) != (by > gy)) & (gx < (bx - ax) * (gy - ay) / (by - ay) + ax)
+        m ^= hit
+    return m
+
+
+MG = 0.05
+MASK = poly_mask(MAIN, X0 - 1, Y0 - 1, int((X1 - X0 + 2) / MG), int((Y1 - Y0 + 2) / MG), MG)
+
+
+def in_main(r):
+    """True when the box r, grown by EDGE, lies inside the main outline."""
+    ix0, iy0 = int((r[0] - EDGE - X0 + 1) / MG), int((r[1] - EDGE - Y0 + 1) / MG)
+    ix1, iy1 = int((r[2] + EDGE - X0 + 1) / MG), int((r[3] + EDGE - Y0 + 1) / MG)
+    if ix0 < 0 or iy0 < 0 or ix1 >= MASK.shape[1] or iy1 >= MASK.shape[0]: return False
+    return bool(MASK[iy0, ix0:ix1 + 1].all() and MASK[iy1, ix0:ix1 + 1].all() and
+                MASK[iy0:iy1 + 1, ix0].all() and MASK[iy0:iy1 + 1, ix1].all())
 
 # ---------- footprints ----------
 FP = {
@@ -65,29 +95,38 @@ PADSIZE = {'BAT+': (1.6, 1.2), 'BAT-': (1.6, 1.2), 'SPK+': (1.2, 1.0), 'SPK-': (
            'CHG+': (1.6, 1.2), 'CHG-': (1.6, 1.2)}
 TP = 0.9  # test pad diameter
 
-# ---------- fixed placement: ref -> (x, y, rotation deg, side) ; x along length from the antenna end ----------
+# ---------- fixed placement: ref -> (x, y, rotation deg, side) ----------
+# Front = the side facing the shell's open face. J1 and U1 are both on the front:
+# J1: opening towards the camera (+x), its centre line on the camera axis, pad 1 at the high-y end.
+# U1: straight left of J1's contact row, turned so its camera pins 15-24 face J1 pins 13-22 in the same
+# order (short straight tracks on layer 1, no vias); the antenna pin 1 is at U1's lower left, next to J2.
+J1_X, J1_Y = OUTLINE['j1_open_x'] - 4.45, OUTLINE['j1_axis_y']
+U1_GAP = float(os.environ.get('U1_GAP', '0.9'))    # U1's pads to J1's contacts: room for the camera tracks
+U1_X, U1_Y = J1_X - 1.85 - 0.65 - U1_GAP - 3.77, J1_Y - 3.46
+TYM = (TY0 + TY1) / 2
 FIXED = {
-    'J2': (2.58, 8.20, 180, 'F'),     # antenna connector in the bottom-left corner
-    'U1': (8.85, 5.50, 90, 'F'),      # pin 1 (RF) at the bottom-left, next to J2
-    'R3': (5.55, 10.25, 180, 'F'),      # 0R antenna link between U1 pin 1 and J2 (path under 5 mm)
-    'J1': (9.35, 5.19, 0, 'B'),      # cable leaves over the y = 0 long edge
-    'U4': (L - 2.6, 2.33, 90, 'B'),
-    'U5': (L - 2.6, 6.45, 90, 'B'),
-    # tail (x > L + GAP)
-    'J3': (L + GAP + TAIL - 4.2, 5.5, 90, 'F'),
-    'SW1': (L + GAP + 3.3, 2.4, 0, 'F'),
-    'SW2': (L + GAP + 3.3, 8.6, 0, 'F'),
+    'J1': (J1_X, J1_Y, 90, 'F'),
+    'U1': (U1_X, U1_Y, 90, 'F'),
+    'J2': (U1_X - 6.6, U1_Y + 2.3, 180, 'F'),      # antenna connector left of U1, signal pad towards U1 pin 1
+    'R3': (U1_X - 4.3, U1_Y + 3.42, 180, 'F'),     # 0R antenna link, pad 1 towards U1 pin 1 (path under 5 mm)
+    # microphone on the back with its sound port through the board into the clear corner between U1
+    # and J1 (the port faces the shell's open face); the end away from the speaker
+    'MK1': (J1_X - 2.39, J1_Y - 7.0, 'port-up', 'B'),
+    # wire pads, grouped at the speaker end of the front
+    'SPK+': (7.0, 2.6, 0, 'F'), 'SPK-': (8.6, 2.6, 0, 'F'),
+    'BAT+': (6.9, 4.7, 0, 'F'), 'BAT-': (8.8, 4.7, 0, 'F'),
+    'CHG+': (10.7, 2.7, 0, 'F'), 'CHG-': (10.7, 4.4, 0, 'F'),
+    'TOUCH': (6.9, 6.2, 0, 'F'),
+    # speaker amplifier on the back, its ground pad straight under the BAT- pad (ground vias pad to pad)
+    'U6': (8.8, 4.85, 0, 'B'),
+    # tail
+    'J3': (TX0 + 4.2, TYM, 270, 'F'),
+    'SW1': (TX1 - 3.3, TYM - 3.1, 0, 'F'),
+    'SW2': (TX1 - 3.3, TYM + 3.1, 0, 'F'),
 }
-# floor plan B: U1 turned so its camera pins 15-24 face J1's contact row (pins 13-22, same order),
-# with the antenna connector moved to the top-left corner next to U1 pin 1
-FLOOR = os.environ.get('FLOOR', 'B')
-if FLOOR == 'B':
-    U1_X = float(os.environ.get('U1_X', '12.65'))
-    FIXED.update({
-        'U1': (U1_X, 5.50, 0, 'F'),       # pin 1 (RF) top-left; pins 15-24 along the bottom edge, over J1 pins 13-22
-        'J2': (4.60, 2.80, 180, 'F'),     # antenna connector in the top-left corner
-        'R3': (7.65, 2.85, 180, 'F'),     # 0R antenna link, pad 1 towards U1 pin 1
-    })
+# anchors for the larger back parts (the placer takes the nearest free spot)
+ANCHOR = {'U4': (J1_X + 0.5, J1_Y + 4.5), 'U5': (J1_X + 0.5, J1_Y + 0.5),
+          'U2': (U1_X - 1.0, U1_Y - 0.4), 'U3': (12.3, 3.4)}
 # decoupling: capacitor -> the chip pin it serves. Proposed assignment (the requirements name no pairs);
 # layout rule: each sits within DECAP_MAX of that pin. Placed right after the chips, either side.
 DECAP = {
@@ -107,13 +146,10 @@ TARGET = {**DECAP, **RFPAD}
 # the regulator enable pull-down at the regulator, the battery divider's top resistor at the battery pad
 NEAR = {'R10': ('J1', 'CAM_SIOD'), 'R11': ('J1', 'CAM_SIOC'), 'R12': ('J1', 'CAM_RESET'), 'FB1': ('J1', 'CAM_AVDD'),
         'R15': ('MK1', 'MIC_SEL'), 'R16': ('MK1', 'MIC_SEL'), 'R8': ('U4', 'CAM_PWR_EN'), 'R6': ('BAT+', 'VSYS')}
-BACK_PASSIVE_NETS = {'CAM_2V8', 'CAM_AVDD', 'CAM_1V5', 'CAM_1V5_EN', 'CAM_SIOD', 'CAM_SIOC', 'CAM_RESET',
-                     'CAM_PWDN', 'PRIV_LED_A'}
 TAIL_REFS = {'J3', 'SW1', 'SW2', 'R20', 'R21'} | {r for r in ['TP_3V3', 'TP_EN', 'TP_IO0', 'TP_TX', 'TP_RX',
                                                               'TP_DP', 'TP_DN', 'TP_GND']}
-BACK_PADS = {'BAT+', 'BAT-', 'SPK+', 'SPK-', 'TOUCH', 'CHG+', 'CHG-'}
-U23_X = float(os.environ.get('U23_X', '16.0' if os.environ.get('FLOOR', 'B') != 'B' else '19.5'))   # x of the regulator column right of U1
-HOLE_CLEAR = 0.6  # mm, back-side keep-clear around the microphone's sound port
+WIRE_PADS = {'BAT+', 'BAT-', 'SPK+', 'SPK-', 'TOUCH', 'CHG+', 'CHG-'}   # on the front: reachable with the board in the shell
+HOLE_CLEAR = 0.6  # mm, front-side keep-clear around the microphone's sound port (the mic is on the back)
 
 
 def read_netlist():
@@ -215,9 +251,14 @@ def main():
         s = pcbnew.PCB_SHAPE(board); s.SetShape(pcbnew.SHAPE_T_SEGMENT); s.SetLayer(pcbnew.Edge_Cuts)
         s.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1]))); s.SetEnd(pcbnew.VECTOR2I(MM(b[0]), MM(b[1])))
         s.SetWidth(MM(0.05)); board.Add(s)
-    X2, X3 = L + GAP, L + GAP + TAIL
-    poly = [(0, 0), (L, 0), (L, BRIDGE[0]), (X2, BRIDGE[0]), (X2, 0), (X3, 0), (X3, W), (X2, W),
-            (X2, BRIDGE[1]), (L, BRIDGE[1]), (L, W), (0, W)]
+    # main outline; on its straight speaker-end edge the bridge leads out to the tail
+    poly = []
+    for a, b in zip(MAIN, MAIN[1:] + MAIN[:1]):
+        poly.append(a)
+        if abs(a[0] - X0) < 1e-6 and abs(b[0] - X0) < 1e-6:        # the speaker-end edge
+            ya, yb = (BY0, BY1) if a[1] < b[1] else (BY1, BY0)
+            ta, tb = (TY0, TY1) if a[1] < b[1] else (TY1, TY0)
+            poly += [(X0, ya), (TX1, ya), (TX1, ta), (TX0, ta), (TX0, tb), (TX1, tb), (TX1, yb), (X0, yb)]
     for a, b in zip(poly, poly[1:] + poly[:1]): seg(a, b)
 
     # ---- create footprints ----
@@ -252,33 +293,37 @@ def main():
         return rect(fp)
 
     def inside(r, tail):
-        x0, x1 = (X2 + EDGE, X3 - EDGE) if tail else (EDGE, L - EDGE)
-        return r[0] >= x0 and r[2] <= x1 and r[1] >= EDGE and r[3] <= W - EDGE
+        if not tail: return in_main(r)
+        return r[0] >= TX0 + EDGE and r[2] <= TX1 - EDGE and r[1] >= TY0 + EDGE and r[3] <= TY1 - EDGE
 
+    def port_xy():
+        for p in fps['MK1'].Pads():
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
+                return p.GetPosition().x / 1e6, p.GetPosition().y / 1e6
+    mic_hole = None
     for ref, (x, y, rot, side) in FIXED.items():
+        if rot == 'port-up':                       # the turn that puts the sound port above the part's centre
+            rot = next(a for a in (0, 180) if put(ref, x, y, a, side) and port_xy()[1] < y)
         r = put(ref, x, y, rot, side)
+        if ref == 'MK1':
+            cx, cy = port_xy()
+            mic_hole = (cx - HOLE_CLEAR, cy - HOLE_CLEAR, cx + HOLE_CLEAR, cy + HOLE_CLEAR)
         if ref == 'J2':
             # J2's copper keep-out under its signal pin applies to every layer: block it on the back too
             for z in fps['J2'].Zones():
                 bb = z.GetBoundingBox()
                 placed['B'].append(('J2-keepout', (bb.GetLeft() / 1e6 - 0.1, bb.GetTop() / 1e6 - 0.1,
                                                    bb.GetRight() / 1e6 + 0.1, bb.GetBottom() / 1e6 + 0.1)))
-        tail = x > L
+        tail = x < X0
         if not inside(r, tail) and ref != 'J3':
             print(f'WARN fixed {ref} outside outline: {[round(v, 2) for v in r]}')
         placed[side].append((ref, r))
     u1p = [p.GetBoundingBox() for p in fps['U1'].Pads()]
     ring = grow((min(b.GetLeft() for b in u1p) / 1e6, min(b.GetTop() for b in u1p) / 1e6,
                  max(b.GetRight() for b in u1p) / 1e6, max(b.GetBottom() for b in u1p) / 1e6), U1_RING)
-    # back-side strip left of U1's lower left pins, kept free of parts: route_pcb.corner_fan() stacks
-    # those pins' vias there (U1's left pin column sits over J1's contacts)
-    x_edge = min(b.GetLeft() for b in u1p) / 1e6
-    j1b = max(p.GetBoundingBox().GetBottom() for p in fps['J1'].Pads() if p.GetNumber().isdigit()) / 1e6
-    lane = (x_edge - 1.45, j1b + 0.05, x_edge - 0.55, j1b + 2.6)
     def blocked(ref, r, side):
-        own = ref in TARGET and TARGET[ref][0] == 'U1' or ref in RFPAD or ref in ('U2', 'U3', 'U6', 'MK1')
+        own = ref in TARGET and TARGET[ref][0] == 'U1' or ref in RFPAD
         if side == 'F' and not own and overlap(r, ring): return True
-        if side == 'B' and ref not in TARGET and overlap(r, lane): return True
         g = 0 if ref in TARGET else PART_GAP
         return any(overlap(grow(r, g), q) for _, q in placed[side])
 
@@ -290,15 +335,15 @@ def main():
             for p in fp.Pads():
                 if p.GetNumber() == padnum:
                     return p.GetPosition().x / 1e6, p.GetPosition().y / 1e6
-    ic_like = set(FP) | {'U6', 'MK1', 'U2', 'U3'}
+    ic_like = set(FP)
 
     # ---- greedy placement ----
-    order = ['MK1', 'U2', 'U3', 'U6']
+    order = ['U4', 'U5', 'U2', 'U3']
     rest = [r for r in pins if r not in FIXED and r not in order]
     # passives on the antenna path first, then by size
     pri = {'C10': 0, 'C11': 0}
     # order: antenna passives, board-edge pads, decoupling, then the rest (capacitors first)
-    rank = lambda r: pri.get(r, 1 if r in BACK_PADS else 2 if r in DECAP else 3)
+    rank = lambda r: pri.get(r, 1 if r in WIRE_PADS else 2 if r in DECAP else 3)
     dorder = list(DECAP)
     rest.sort(key=lambda r: (rank(r), dorder.index(r) if r in DECAP else 0, 0 if r.startswith('C') else 1, r))
     def anchor(ref):
@@ -316,18 +361,12 @@ def main():
                         xy = pad_xy(other, opin)
                         if xy and (best is None or (other in ic_like and best[1] not in ic_like)):
                             best = (xy, other)
-        return best[0] if best else ((L + GAP + TAIL / 2, W / 2) if ref in TAIL_REFS else (L / 2, W / 2))
+        return best[0] if best else (((TX0 + TX1) / 2, TYM) if ref in TAIL_REFS else (CX, CY))
     def side_of(ref):
-        if ref in BACK_PADS: return 'B'
+        if ref in WIRE_PADS: return 'F'
         if ref.startswith('TP_'): return 'B'
-        if ref in ('U2', 'U3', 'U6', 'MK1'): return 'F'
-        nets_ = set(pins[ref].values())
-        return 'B' if nets_ & BACK_PASSIVE_NETS else 'F'
+        return 'B'                                  # every other part: the back (shell floor side)
 
-    def port_xy():
-        for p in fps['MK1'].Pads():
-            if p.GetAttribute() == pcbnew.PAD_ATTRIB_NPTH:
-                return p.GetPosition().x / 1e6, p.GetPosition().y / 1e6
     done = set(FIXED)
 
     def place_decap(ref):
@@ -336,7 +375,7 @@ def main():
         fp = fps[ref]
         sup = [p for p in fp.Pads() if p.GetNumber() and p.GetNetname() not in ('GND', '')][0]
         offs = []
-        for side in ('F', 'B'):
+        for side in (('F',) if ref in RFPAD else ('F', 'B')):      # antenna pads stay on the antenna's layer
             for rot in (0, 90, 180, 270):
                 put(ref, 0, 0, rot, side)
                 offs.append((side, rot, sup.GetPosition().x / 1e6, sup.GetPosition().y / 1e6))
@@ -352,7 +391,7 @@ def main():
             r = put(ref, x, y, rot, side)
             if not inside(r, False): continue
             if blocked(ref, r, side): continue
-            if side == 'B' and mic_hole and overlap(r, mic_hole): continue
+            if side == 'F' and mic_hole and overlap(r, mic_hole): continue
             placed[side].append((ref, r)); done.add(ref)
             if ref in DECAP and d > DECAP_MAX: print(f'WARN {ref}: {d:.2f} mm from {chip}.{pin} (limit {DECAP_MAX})')
             return r
@@ -360,7 +399,6 @@ def main():
 
     sw3_front = os.environ.get('SW3_FRONT', '1') == '1'
     fails = []
-    mic_hole = None
     for ref in order + rest:
         side = side_of(ref)
         if ref == 'SW3':  # optional button pads: whichever side has room
@@ -370,15 +408,15 @@ def main():
             r = place_decap(ref)
             if r is None: fails.append(ref)
             continue
-        ax, ay = anchor(ref) if ref not in ('U2', 'U3', 'U6', 'MK1') else {
-            'U2': (U23_X, 2.4), 'U3': (U23_X, 8.6), 'U6': (L - 6.5, 8.4), 'MK1': (L - 2.2, 9.3)}[ref]
-        x0, x1 = (X2, X3) if tail else (0, L)
+        ax, ay = anchor(ref) if ref not in ANCHOR else ANCHOR[ref]
+        x0, x1 = (TX0, TX1) if tail else (X0, X1)
+        ya_, yb_ = (TY0, TY1) if tail else (Y0, Y1)
         cands = []
         step = 0.25
         xi = x0
         while xi <= x1:
-            yi = 0.0
-            while yi <= W:
+            yi = ya_
+            while yi <= yb_:
                 cands.append(((xi - ax) ** 2 + (yi - ay) ** 2, xi, yi))
                 yi += step
             xi += step
@@ -389,29 +427,19 @@ def main():
                 r = put(ref, x, y, rot, side)
                 if not inside(r, tail): continue
                 if blocked(ref, r, side): continue
-                if side == 'B' and mic_hole and overlap(r, mic_hole): continue
-                if ref == 'MK1':
-                    hc = port_xy()
-                    hr = (hc[0] - HOLE_CLEAR, hc[1] - HOLE_CLEAR, hc[0] + HOLE_CLEAR, hc[1] + HOLE_CLEAR)
-                    if any(overlap(hr, q) for _, q in placed['B']): continue
+                if side == 'F' and mic_hole and overlap(r, mic_hole): continue
                 ok = True; break
             if ok: break
         if not ok:
             fails.append(ref); continue
         placed[side].append((ref, r)); done.add(ref)
-        if ref == 'MK1':
-            # sound port: hole through the board at the microphone's centre, kept clear on the back
-            cx, cy = port_xy()
-            mic_hole = (cx - HOLE_CLEAR, cy - HOLE_CLEAR, cx + HOLE_CLEAR, cy + HOLE_CLEAR)
-            for oref, q in placed['B']:
-                if overlap(mic_hole, q): print('WARN microphone hole overlaps back-side', oref)
     # the sound port hole (0.5 mm) is part of Knowles' footprint for MK1
 
     # ---- ground zones on the inner layer 2 (unbroken plane) and pours on outer layers ----
     for layer, pri_ in ((pcbnew.In1_Cu, 0),):
         z = pcbnew.ZONE(board); z.SetLayer(layer); z.SetNet(net('GND')); z.SetAssignedPriority(pri_)
         ol = z.Outline(); ol.NewOutline()
-        for px, py in [(0, 0), (L, 0), (L, W), (0, W)]:
+        for px, py in [(TX0, Y0), (X1, Y0), (X1, Y1), (TX0, Y1)]:
             ol.Append(MM(px), MM(py))
         board.Add(z)
     # zones are filled by `kicad-cli pcb drc --refill-zones` (filling here crashes pcbnew 9 in scripts)
@@ -421,9 +449,12 @@ def main():
     # report
     def area(side, tail=False):
         return sum((r[2] - r[0]) * (r[3] - r[1]) for ref, r in placed[side] if (ref in TAIL_REFS) == tail)
-    print(f'main board {L:.1f} x {W:.1f} mm ({L * W:.0f} mm2), tail {TAIL:.1f} x {W:.1f} mm')
+    print(f'main board {X1 - X0:.1f} x {Y1 - Y0:.1f} mm overall ({OUTLINE["area"]:.0f} mm2), tail {TX1 - TX0:.1f} x {TY1 - TY0:.1f} mm')
     print(f'front parts on main: {sum(1 for r, _ in placed["F"] if r not in TAIL_REFS)}  courtyard area {area("F"):.0f} mm2')
     print(f'back  parts on main: {sum(1 for r, _ in placed["B"] if r not in TAIL_REFS)}  courtyard area {area("B"):.0f} mm2')
+    if os.environ.get('SHOW'):
+        for s_ in 'FB':
+            for ref, r in placed[s_]: print(s_, ref, [round(v, 2) for v in r])
     print('NOT PLACED:', fails if fails else 'none')
     return 1 if fails else 0
 

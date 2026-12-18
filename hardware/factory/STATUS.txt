@@ -1,3 +1,5 @@
+SUPERSEDED, DO NOT ORDER: these files are for the earlier 30 x 11 mm board. The board is being redesigned to fit the shell (hardware/mech); new files will replace these.
+
 ORDER-READY by DRC; 2 layout rule(s) not met and accepted by the owner (below)
 
 DRC: 0 errors, 0 unconnected items
