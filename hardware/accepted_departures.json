@@ -1,0 +1,4 @@
+{
+  "Ground beside the antenna trace": "Accepted by the owner on 2026-12-18 for the first sample board. Measure Wi-Fi range at bring-up; if poor, change the layout round the antenna on the next board.",
+  "Camera data lines matched within 5 mm": "Accepted by the owner on 2026-12-18. Y9 is fixed on GPIO48, on the far side of U1 from J1; spread 7.6 mm."
+}

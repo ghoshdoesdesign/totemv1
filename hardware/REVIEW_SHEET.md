@@ -2,7 +2,7 @@
 
 Board file: `kicad/totem_board_v1.kicad_pcb`. Checks: `kicad/check_pcb_netlist.py` (NETLIST MATCH),
 KiCad design rules check (0 errors, 0 open), `kicad/check_layout_rules.py` (12 pass, 2 fail, 6 notes).
-Status: **design rules clean; on hold for the two rules marked NOT MET.**
+Status: **design rules clean. The two rules marked NOT MET were accepted by the owner on 2026-12-18 for the first sample board** (`accepted_departures.json`). Measure Wi-Fi range at bring-up.
 
 ## Outline
 - Main board 30.0 x 11.0 mm, 0.8 mm thick. The shell is 14 mm wide with a 36 mm target length.

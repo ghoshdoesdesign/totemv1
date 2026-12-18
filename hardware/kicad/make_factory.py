@@ -13,7 +13,7 @@ Writes hardware/factory/:
 Parts with value "pad" (bare copper pads), "DNP" and SW3 (optional pads) are left out of the BOM
 and placement files. JLCPCB part numbers are left blank until stock is checked.
 """
-import csv, glob, os, re, shutil, subprocess, sys, tempfile, zipfile
+import csv, glob, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 from collections import OrderedDict
 import pcbnew
 
@@ -121,8 +121,16 @@ def main():
     ready = unconnected == 0 and errors == 0
     rules = subprocess.run([sys.executable, os.path.join(HERE, 'check_layout_rules.py')], capture_output=True, text=True).stdout
     fails = [l for l in rules.splitlines() if l.startswith('FAIL')]
-    head = 'NOT FOR ORDER' if not ready else ('ORDER-READY by DRC' if not fails else
-            f'DRC CLEAN, ON HOLD: {len(fails)} layout rule(s) not met; the owner accepts or changes them before any order')
+    # departures the owner has accepted, by rule title: ../accepted_departures.json
+    acc_file = os.path.join(HW, 'accepted_departures.json')
+    accepted = json.load(open(acc_file)) if os.path.exists(acc_file) else {}
+    title = lambda l: l[4:].strip().split(':')[0]
+    open_fails = [l for l in fails if title(l) not in accepted]
+    if not ready: head = 'NOT FOR ORDER'
+    elif open_fails: head = (f'DRC CLEAN, ON HOLD: {len(open_fails)} layout rule(s) not met; '
+                             'the owner accepts or changes them before any order')
+    elif fails: head = f'ORDER-READY by DRC; {len(fails)} layout rule(s) not met and accepted by the owner (below)'
+    else: head = 'ORDER-READY by DRC'
     with open(os.path.join(OUT, 'STATUS.txt'), 'w') as f:
         f.write(head + '\n\n')
         f.write(f'DRC: {errors} errors, {unconnected} unconnected items\n')
@@ -130,6 +138,9 @@ def main():
         f.write('\nLayout rules (kicad/check_layout_rules.py):\n')
         for l in rules.splitlines():
             if l[:4] in ('PASS', 'FAIL', 'NOTE') or 'pass,' in l: f.write('  ' + l + '\n')
+        if accepted:
+            f.write('\nAccepted departures (accepted_departures.json):\n')
+            for k, v in accepted.items(): f.write(f'  {k}: {v}\n')
         f.write('\nBefore any order: the layout-rule check (kicad/check_layout_rules.py), the 1:1 camera-cable\n'
                 'check on the printed page, JLCPCB stock for every BOM line (part numbers are blank),\n'
                 'rotation check in JLCPCB\'s placement preview, and the designer review.\n')

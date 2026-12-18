@@ -1,4 +1,4 @@
-DRC CLEAN, ON HOLD: 2 layout rule(s) not met; the owner accepts or changes them before any order
+ORDER-READY by DRC; 2 layout rule(s) not met and accepted by the owner (below)
 
 DRC: 0 errors, 0 unconnected items
   copper_sliver (warning): 1
@@ -27,6 +27,10 @@ Layout rules (kicad/check_layout_rules.py):
   PASS  Battery traces at least 0.4 mm: VSYS min 0.40 mm over 67 segments; BAT- ground stubs [0.4] mm to plane vias
   NOTE  Touch pad: board pad 1.2 x 1.0 mm is a wire pad for the 6-8 mm touch plate on the outer face; no plate on this board
   12 pass, 2 fail, 6 notes
+
+Accepted departures (accepted_departures.json):
+  Ground beside the antenna trace: Accepted by the owner on 2026-12-18 for the first sample board. Measure Wi-Fi range at bring-up; if poor, change the layout round the antenna on the next board.
+  Camera data lines matched within 5 mm: Accepted by the owner on 2026-12-18. Y9 is fixed on GPIO48, on the far side of U1 from J1; spread 7.6 mm.
 
 Before any order: the layout-rule check (kicad/check_layout_rules.py), the 1:1 camera-cable
 check on the printed page, JLCPCB stock for every BOM line (part numbers are blank),

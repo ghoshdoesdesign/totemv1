@@ -31,7 +31,7 @@ python3 sch/compare_netlist.py /tmp/sch.net               # must print NETLIST M
 - Espressif's symbol library is saved by KiCad 10. The generator strips four KiCad 10 display settings and splits the
   two combined pins (`[2,3]` VDD3P3 and `[55,56]` VDDA) into stacked pins so KiCad 9 can read it.
 
-## State (2026-12-18): routed, design rules clean, ON HOLD for two layout rules
+## State (2026-12-18): routed, design rules clean, two layout departures accepted by the owner
 
 | Item | Result |
 |---|---|
@@ -44,7 +44,7 @@ python3 sch/compare_netlist.py /tmp/sch.net               # must print NETLIST M
 
 Layers: 1 parts and signals, 2 unbroken ground plane (one piece), 3 signals with a 3.3 V fill, 4 parts and signals.
 
-**Not met, for the owner to accept or change** (numbers in `../REVIEW_SHEET.md`):
+**Not met, accepted by the owner on 2026-12-18 for the first sample** (`../accepted_departures.json`; numbers in `../REVIEW_SHEET.md`):
 1. Camera data lines within 5 mm of each other: spread is 7.6 mm (Y2-Y8 2.7 mm, Y9 10.3 mm).
 2. Ground on both sides of the antenna track: continuous on one side only.
 

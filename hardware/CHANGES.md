@@ -60,7 +60,8 @@ to 30 mm. That alone still left 17 open.
 
 **Result.** 0 connections open, 0 design-rule errors, netlist match. Two layout rules are not met
 (camera data length match 7.6 mm against 5; ground on one side only of the antenna track):
-see `REVIEW_SHEET.md`.
+see `REVIEW_SHEET.md`. The owner accepted both on 2026-12-18 for the first
+sample board (`accepted_departures.json`); Wi-Fi range is to be measured at bring-up.
 
 **To confirm.** JLCPCB's price for 0.15 mm holes and for the via-in-pad process. The shell and
 assembly model still show the shorter board.
