@@ -24,7 +24,7 @@ The requirements fix only layer 2.
 | Item | Value |
 |---|---|
 | Length | 1.26 + 0.64 (across R3) + 1.68 = **3.58 mm** (limit 5) |
-| Width | 0.20 mm, **placeholder**: the factory's 50 ohm width for the ordered stack-up is not yet known |
+| Width | 0.15 mm: JLCPCB's calculator, 50 ohm on stack-up JLC04081H-3313 (0.0994 mm prepreg to layer 2). Gives 0.151 mm with no side copper and 0.142 mm with ground 0.18 mm away on both sides; this track has ground on one side. Must be ordered with that stack-up |
 | Beneath | nothing on layers 3 and 4 within 0.3 mm (keep-out); layer 2 ground is solid under it |
 | Ground vias | 5 beside the path |
 | Matching pads | C10 on a 0.8 mm stub at R3; C11 on a 1.61 mm stub at J2 |
@@ -63,4 +63,5 @@ At the camera connector (a connector, not a chip): C19->J1.11 1.60; C23->J1.10 1
    R15/R16 and R8 were moved next to the parts they serve. No net changed.
 7. The routing came from an autorouter plus scripts and has had no human designer's review. 12 dangling-via
    and 1 copper-sliver warnings remain.
-8. Still proposed: antenna width, MAX98357A pad size, J1 contact side, JLCPCB part numbers and stock.
+8. Still proposed: MAX98357A pad size, J1 contact side, JLCPCB stock on the day (`jlc_parts.json`).
+9. Not checked: each part's rotation in JLCPCB's placement preview (needs a signed-in upload); the C&K KMR231GLFS button and the LP5907QMFX-2.8Q1 regulator against their datasheets (the files would not download here).

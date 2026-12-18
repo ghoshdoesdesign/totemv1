@@ -83,8 +83,11 @@ def main():
         say('PASS' if tot < 5.0 else 'FAIL', 'Antenna trace length',
             f'U1.1->R3 {mm(la):.2f} + R3 pad to pad {mm(r3):.2f} + R3->J2.1 {mm(lb):.2f} = {tot:.2f} mm (limit 5)')
     widths = sorted({round(mm(t.GetWidth()), 3) for t in rf})
-    say('NOTE', 'Antenna trace width', f'{widths} mm: placeholder, replace with the 50 ohm width from the '
-        f'factory calculator for the ordered 4-layer 0.8 mm stack-up')
+    _src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'route_pcb.py')).read()
+    _w = float(re.search(r"'rf_width':\s*([0-9.]+)", _src).group(1))
+    _st = re.search(r"'stackup':\s*'([^']+)'", _src).group(1)
+    say('PASS' if widths == [_w] else 'FAIL', 'Antenna trace width',
+        f"{widths} mm; JLCPCB's calculator gives {_w} mm for 50 ohm on stack-up {_st} (must be ordered with that stack-up)")
     stub = path_len('RF_B', pad('J2', '1').GetPosition(), pad('C11', '1').GetPosition())
     if stub: say('NOTE', 'Antenna matching pad C11', f'reached by a {mm(stub):.2f} mm stub from J2 (no room beside J2)')
     # nothing beneath: other-net tracks or vias on layers 3/4 within 0.3 mm of the antenna tracks

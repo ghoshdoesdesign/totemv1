@@ -11,7 +11,7 @@ Layout rules (kicad/check_layout_rules.py):
   PASS  Layer 2 ground plane: 0 tracks on layer 2, zone nets ['GND'], filled as 1 piece(s)
   PASS  Chip footprint: LGA-56-1EP_7x7mm_P0.4mm_EP4x4mm (Espressif library), 6 ground vias in the centre pad
   PASS  Antenna trace length: U1.1->R3 1.26 + R3 pad to pad 0.64 + R3->J2.1 1.68 = 3.58 mm (limit 5)
-  NOTE  Antenna trace width: [0.2] mm: placeholder, replace with the 50 ohm width from the factory calculator for the ordered 4-layer 0.8 mm stack-up
+  PASS  Antenna trace width: [0.15] mm; JLCPCB's calculator gives 0.15 mm for 50 ohm on stack-up JLC04081H-3313 (must be ordered with that stack-up)
   NOTE  Antenna matching pad C11: reached by a 1.61 mm stub from J2 (no room beside J2)
   PASS  Nothing routed beneath the antenna trace: 0 other-net tracks or vias within 0.3 mm on layers 3-4 []
   FAIL  Ground beside the antenna trace: top-layer ground found at 11 of 24 sample points 0.35 mm either side
@@ -26,12 +26,12 @@ Layout rules (kicad/check_layout_rules.py):
   PASS  Speaker traces at least 0.3 mm: min width 0.30 mm; lengths SPK_P 4.5, SPK_N 7.2 mm
   PASS  Battery traces at least 0.4 mm: VSYS min 0.40 mm over 67 segments; BAT- ground stubs [0.4] mm to plane vias
   NOTE  Touch pad: board pad 1.2 x 1.0 mm is a wire pad for the 6-8 mm touch plate on the outer face; no plate on this board
-  12 pass, 2 fail, 6 notes
+  13 pass, 2 fail, 5 notes
 
 Accepted departures (accepted_departures.json):
   Ground beside the antenna trace: Accepted by the owner on 2026-12-18 for the first sample board. Measure Wi-Fi range at bring-up; if poor, change the layout round the antenna on the next board.
   Camera data lines matched within 5 mm: Accepted by the owner on 2026-12-18. Y9 is fixed on GPIO48, on the far side of U1 from J1; spread 7.6 mm.
 
 Before any order: the layout-rule check (kicad/check_layout_rules.py), the 1:1 camera-cable
-check on the printed page, JLCPCB stock for every BOM line (part numbers are blank),
+check on the printed page, JLCPCB stock for every BOM line on the day (numbers are in the BOM),
 rotation check in JLCPCB's placement preview, and the designer review.

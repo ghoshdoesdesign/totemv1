@@ -74,5 +74,7 @@ The board file in this folder is the checked result. Rerunning `route_pcb.py` ov
 - MAX98357A footprint uses a 1.23 mm exposed pad: confirm against the Maxim datasheet land pattern.
 - J1 (Hirose FH12-24S-0.5SH) contact side against the OV3660 cable (contacts on the side away from the lens).
 - LEDs: the netlist lists the anode as pin 1; KiCad's LED footprint has the anode on pad 2. `pads_for()` maps this.
-- Antenna track width 0.2 mm is a placeholder for the factory's 50 ohm width (`ROUTE` in `route_pcb.py`).
+- Antenna track width 0.15 mm: JLCPCB's calculator for 50 ohm on stack-up JLC04081H-3313 (`ROUTE` in `route_pcb.py`).
+  `set_antenna.py` applies a new width to the finished board without re-routing it.
+- JLCPCB part numbers and the stock seen on 2026-12-18 are in `../jlc_parts.json`; `make_factory.py` writes them into the BOM.
 - Net classes (`ROUTE['classes']`): VSYS 0.4 mm, speaker 0.3 mm, supplies 0.15 mm, signals 0.1 mm.

@@ -63,5 +63,39 @@ to 30 mm. That alone still left 17 open.
 see `REVIEW_SHEET.md`. The owner accepted both on 2026-12-18 for the first
 sample board (`accepted_departures.json`); Wi-Fi range is to be measured at bring-up.
 
-**To confirm.** JLCPCB's price for 0.15 mm holes and for the via-in-pad process. The shell and
-assembly model still show the shorter board.
+**To confirm.** The shell and assembly model still show the shorter board. (Prices: see entry 4.)
+
+## 4. Antenna width, stack-up, JLCPCB part numbers, one regulator part number — 2026-12-18
+
+No change to `design.py` or the netlist. Listed here because it changes what is ordered.
+
+**Antenna track 0.20 -> 0.15 mm, and a named stack-up.** JLCPCB's impedance calculator
+(4 layers, 0.8 mm, 1 oz outer, 0.5 oz inner, top layer over layer 2) gives for 50 ohm:
+
+| Stack-up | Prepreg to layer 2 | No side copper | Ground 0.18 mm both sides |
+|---|---|---|---|
+| JLC04081H-7628 (default) | 0.2104 mm | 0.359 mm | 0.292 mm |
+| JLC04081H-2116B | 0.1164 mm | 0.181 mm | 0.164 mm |
+| **JLC04081H-3313** | 0.0994 mm | **0.151 mm** | **0.142 mm** |
+
+The default needs 0.36 mm, which does not fit beside U1's pins (0.4 mm pitch). The board is now
+0.15 mm and must be ordered with "Specify Stackup: JLC04081H-3313" (no extra charge on the quote page).
+Only the width of the four antenna track pieces changed (`kicad/set_antenna.py`); nothing was re-routed.
+Checks after the change: 0 design-rule errors, 0 open, netlist match, layout rules as before.
+
+**JLCPCB part numbers.** `jlc_parts.json` holds a part number for every one of the 31 BOM lines,
+picked from JLCPCB's stock on 2026-12-18; `make_factory.py` writes them into the BOM. All are
+extended-library parts. Points to know:
+- U4 is ordered as **LP5907QMFX-2.8Q1** (C2861774, TI's car-grade version, 489 in stock), because the
+  plain LP5907MFX-2.8/NOPB had 16 in stock against a minimum buy of 28. Same maker, voltage and
+  package; its pin table was not re-read from the datasheet (the file would not download here).
+- D3 is a yellow-green light (2 V). True-green 0402 lights need 2.6-3.6 V, too close to the 3.3 V supply.
+- SW1, SW2: C&K KMR231GLFS (3 N). It is in the family the footprint is named for; not checked by dimension.
+- Thin stock: J1 769, U1 585.
+
+**Placement file.** Bottom-side rotations are now written the way JLCPCB reads them (180 minus
+KiCad's); this changes J1 only. Each part's rotation in JLCPCB's preview is still to be checked.
+
+**Price (JLCPCB quote page, 5 bare boards, normal build time).** 91.93 USD, of which 0.15 mm vias
+53.11 (33.21 plus a forced Kelvin test 16.58 and TG155 material 3.32) and filled-and-capped vias
+19.92 (16.61 plus plating 3.31). Detail in `factory/ASSEMBLY_NOTES.md`. Assembly not priced.

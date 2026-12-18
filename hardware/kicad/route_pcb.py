@@ -26,9 +26,14 @@ ROUTE = {
         'POWER': (0.15, 0.10, ['VBUS', '3V3', 'GND', 'CAM_2V8', 'CAM_1V5', 'CAM_AVDD']),   # under 100 mA each
         'BATT': (0.40, 0.10, ['VSYS']),          # rule: VSYS at least 0.4 mm from the battery pads to U2 and U6
         'SPK': (0.30, 0.10, ['SPK_P', 'SPK_N']),  # rule: speaker traces at least 0.3 mm
-        'RF': (0.20, 0.15, ['RF_A', 'RF_B']),   # U1 pins 1 and 2 are 0.18 mm apart
+        'RF': (0.15, 0.15, ['RF_A', 'RF_B']),   # U1 pins 1 and 2 are 0.18 mm apart
     },
-    'rf_width': 0.20,      # placeholder: replace with the factory calculator's 50 ohm width for its 4-layer 0.8 mm stack
+    # 50 ohm width from JLCPCB's impedance calculator, read 2026-12-18, for the stack-up named below
+    # (4 layers, 0.8 mm, 1 oz outer, 0.5 oz inner; top layer over layer 2 through 0.0994 mm of 3313 prepreg):
+    # 0.151 mm with no copper beside the track, 0.142 mm with ground 0.18 mm away on both sides.
+    # This board has ground on one side, so 0.15 mm. The default stack-up (JLC04081H-7628) would need 0.36 mm.
+    'rf_width': 0.15,
+    'stackup': 'JLC04081H-3313',
     'rf_keepout': 0.30,    # mm beyond the antenna track edge kept free of tracks and vias on layers 3 and 4
     'rf_stitch': 0.80,     # pitch of the ground vias along both sides of the antenna path, mm
     'thermal': (0.15, 0.20),   # outer ground pour: thermal relief gap and spoke width, mm

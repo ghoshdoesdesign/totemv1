@@ -1,0 +1,170 @@
+{
+ "_about": "JLCPCB part numbers for the assembly order, keyed by the BOM value. Picked from JLCPCB's parts search on 2026-12-18; stock is what it showed that day. All are extended-library parts. Proposed: check stock again on the day of ordering.",
+ "22uF 6.3V X5R 0603": {
+  "code": "C109448",
+  "part": "Yageo CC0603MRX5R5BB226",
+  "stock": 169079
+ },
+ "10uF 6.3V X5R 0402": {
+  "code": "C105884",
+  "part": "Yageo CC0402MRX5R5BB106",
+  "stock": 66832
+ },
+ "0.1uF": {
+  "code": "C190183",
+  "part": "Yageo CC0201KRX5R6BB104 (10 V X5R 0201)",
+  "stock": 1204586
+ },
+ "1uF": {
+  "code": "C5209398",
+  "part": "Samsung CL03A105KP3NSNC (10 V X5R 0201)",
+  "stock": 40907,
+  "note": "second choice C181054 Murata GRM033R61A105ME15D"
+ },
+ "4.7uF 10V X5R 0402": {
+  "code": "C342983",
+  "part": "TDK C1005X5R1A475KTJ00E",
+  "stock": 131229
+ },
+ "4.7uF 6.3V X5R 0402": {
+  "code": "C342983",
+  "part": "TDK C1005X5R1A475KTJ00E (10 V part, same as C12)",
+  "stock": 131229
+ },
+ "LED amber 0402": {
+  "code": "C5123495",
+  "part": "BrtLed BL-HJC37A-AV-TRB",
+  "stock": 4647
+ },
+ "LED red 0402": {
+  "code": "C130719",
+  "part": "NationStar NCD0402R1",
+  "stock": 261715
+ },
+ "LED green 0402": {
+  "code": "C160479",
+  "part": "Lite-On LTST-C281KGKT (yellow-green, 2 V)",
+  "stock": 47369,
+  "note": "emerald-green 0402 parts need 2.6-3.6 V, too high for a 3.3 V drive"
+ },
+ "ferrite 120R@100MHz 0402": {
+  "code": "C85812",
+  "part": "Murata BLM15AG121SN1D",
+  "stock": 1076355
+ },
+ "24-pin 0.5 mm pitch FPC connector": {
+  "code": "C202112",
+  "part": "Hirose FH12-24S-0.5SH(55)",
+  "stock": 769
+ },
+ "U.FL-R-SMT-1(80)": {
+  "code": "C88374",
+  "part": "Hirose U.FL-R-SMT-1(80)",
+  "stock": 249441
+ },
+ "USB-C receptacle, USB 2.0, 16-pin": {
+  "code": "C2894897",
+  "part": "HCTL HC-TYPE-C-16P-01A",
+  "stock": 25071
+ },
+ "SPH0641LU4H-1": {
+  "code": "C2879853",
+  "part": "Knowles SPH0641LU4H-1",
+  "stock": 2424
+ },
+ "10k": {
+  "code": "C106225",
+  "part": "Yageo RC0201 10k",
+  "stock": 3128521
+ },
+ "0R": {
+  "code": "C106228",
+  "part": "Yageo RC0201 0R",
+  "stock": 1982207
+ },
+ "13.7k 1%": {
+  "code": "C138175",
+  "part": "Yageo RC0201 13.7k 1%",
+  "stock": 8995
+ },
+ "1k": {
+  "code": "C138165",
+  "part": "Yageo RC0201 1k",
+  "stock": 821294
+ },
+ "1M 1%": {
+  "code": "C295786",
+  "part": "Yageo RC0201 1M 1%",
+  "stock": 1883446
+ },
+ "100k": {
+  "code": "C106224",
+  "part": "Yageo RC0201 100k",
+  "stock": 998783
+ },
+ "4.7k": {
+  "code": "C138135",
+  "part": "Yageo RC0201 4.7k",
+  "stock": 2190433
+ },
+ "470R": {
+  "code": "C295802",
+  "part": "Yageo RC0201 470R",
+  "stock": 175529
+ },
+ "5.1k": {
+  "code": "C274341",
+  "part": "Yageo RC0201 5.1k",
+  "stock": 251743
+ },
+ "button BOOT": {
+  "code": "C99271",
+  "part": "C&K KMR231GLFS",
+  "stock": 3460
+ },
+ "button RESET": {
+  "code": "C99271",
+  "part": "C&K KMR231GLFS",
+  "stock": 3460
+ },
+ "ESP32-S3-PICO-1-N8R8": {
+  "code": "C7545129",
+  "part": "Espressif ESP32-S3-PICO-1-N8R8",
+  "stock": 585
+ },
+ "XC6220B331MR-G": {
+  "code": "C86534",
+  "part": "Torex XC6220B331MR-G",
+  "stock": 8005
+ },
+ "MCP73831T-2ACI/OT": {
+  "code": "C424093",
+  "part": "Microchip MCP73831T-2ACI/OT",
+  "stock": 5045
+ },
+ "LP5907MFX-2.8/NOPB": {
+  "code": "C2861774",
+  "part": "TI LP5907QMFX-2.8Q1 (the car-grade version of LP5907MFX-2.8, same SOT-23-5 package)",
+  "stock": 489,
+  "note": "The plain LP5907MFX-2.8/NOPB (C186700) had 16 in stock against a minimum buy of 28 on 2026-12-18, so it cannot be ordered. Go back to C186700 if it is restocked."
+ },
+ "LP5907MFX-1.5/NOPB": {
+  "code": "C133570",
+  "part": "TI LP5907MFX-1.5/NOPB",
+  "stock": 3598
+ },
+ "MAX98357AETE+T": {
+  "code": "C910544",
+  "part": "Analog Devices MAX98357AETE+T",
+  "stock": 19699
+ },
+ "_impedance": {
+  "date": "2026-12-18",
+  "stackup": "JLC04081H-3313",
+  "note": "0.151 mm with no copper beside the track, 0.142 mm with ground 0.18 mm away on both sides; this board has ground on one side, so 0.15 mm. Top layer over layer 2 through 0.0994 mm of 3313 prepreg; 1 oz outer, 0.5 oz inner copper. The default stack-up JLC04081H-7628 would need 0.36 mm, which does not fit beside U1's pins."
+ },
+ "_price": {
+  "date": "2026-12-18",
+  "text": "Bare boards only, 5 pieces, 47 x 11 mm, 4 layers, 0.8 mm, normal build time (3-4 days), before shipping, tax and coupons:\n\n| Item | USD |\n|---|---|\n| 4-layer base price (special offer) | 2.00 |\n| ENIG gold finish on a 0.8 mm board | 16.70 |\n| Min via hole 0.15 mm | 33.21 |\n| 4-wire Kelvin test (added automatically with 0.15 mm vias) | 16.58 |\n| FR-4 TG155 material (added automatically with 0.15 mm vias) | 3.32 |\n| Via covering: epoxy filled and capped | 16.61 |\n| Via plating method (added automatically with filled vias) | 3.31 |\n| Deburring / edge rounding | 0.20 |\n| Stack-up JLC04081H-3313 | 0.00 |\n| **Total** | **91.93** |\n\nFor comparison: 0.2 mm via holes cost 16.61 instead of 33.21 (the board would need re-routing and did not\nfit with them); copper-paste filling costs the same as epoxy; the rush build adds 66.20.\nThe small vias and filling together are 73.03 of the 91.93.\nNot priced here: assembly (parts about 18 USD a board at single-piece prices, plus JLCPCB's set-up, stencil and\nextended-part fees, which appear only after the BOM is uploaded to a signed-in account), the\n\"Impedance Control\" tick-box if chosen, and shipping."
+ }
+}

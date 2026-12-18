@@ -11,7 +11,7 @@ Writes hardware/factory/:
   drc_report.txt
   STATUS.txt                        ORDER-READY only when DRC has no errors and nothing unconnected
 Parts with value "pad" (bare copper pads), "DNP" and SW3 (optional pads) are left out of the BOM
-and placement files. JLCPCB part numbers are left blank until stock is checked.
+and placement files. JLCPCB part numbers come from hardware/jlc_parts.json.
 """
 import csv, glob, json, os, re, shutil, subprocess, sys, tempfile, zipfile
 from collections import OrderedDict
@@ -71,6 +71,8 @@ def main():
 
     # ---- BOM and placement (JLCPCB column names) ----
     pv = parts()
+    JLC = json.load(open(os.path.join(HERE, '..', 'jlc_parts.json')))
+    missing = []
     board = pcbnew.LoadBoard(PCB)
     placed = []
     for fp in board.GetFootprints():
@@ -84,13 +86,18 @@ def main():
         groups.setdefault((val, fpn), []).append(ref)
     with open(os.path.join(OUT, 'totem_board_v1_bom_jlc.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['Comment', 'Designator', 'Footprint', 'JLCPCB Part #'])
-        for (val, fpn), refs in groups.items(): w.writerow([val, ','.join(refs), fpn, ''])
+        for (val, fpn), refs in groups.items():
+            if val not in JLC: missing.append(val)
+            w.writerow([val, ','.join(refs), fpn, JLC.get(val, {}).get('code', '')])
     with open(os.path.join(OUT, 'totem_board_v1_cpl_jlc.csv'), 'w', newline='') as f:
         w = csv.writer(f); w.writerow(['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'])
         for ref, val, fpn, fp in sorted(placed, key=lambda t: key(t[0])):
             p = fp.GetPosition()
+            # JLCPCB reads a bottom-side rotation as seen from the bottom, so it is 180 minus KiCad's
+            # (the same rule as the Fabrication Toolkit plugin JLCPCB points KiCad users to)
+            rot = 180 - fp.GetOrientationDegrees() if fp.IsFlipped() else fp.GetOrientationDegrees()
             w.writerow([ref, f'{pcbnew.ToMM(p.x):.3f}mm', f'{-pcbnew.ToMM(p.y):.3f}mm',
-                        'Bottom' if fp.IsFlipped() else 'Top', f'{fp.GetOrientationDegrees() % 360:.0f}'])
+                        'Bottom' if fp.IsFlipped() else 'Top', f'{rot % 360:.0f}'])
 
     # ---- 1:1 print with a 10 mm scale bar ----
     tmpd = tempfile.mkdtemp(prefix='print_')
@@ -142,7 +149,7 @@ def main():
             f.write('\nAccepted departures (accepted_departures.json):\n')
             for k, v in accepted.items(): f.write(f'  {k}: {v}\n')
         f.write('\nBefore any order: the layout-rule check (kicad/check_layout_rules.py), the 1:1 camera-cable\n'
-                'check on the printed page, JLCPCB stock for every BOM line (part numbers are blank),\n'
+                'check on the printed page, JLCPCB stock for every BOM line on the day (numbers are in the BOM),\n'
                 'rotation check in JLCPCB\'s placement preview, and the designer review.\n')
     # ---- assembly notes ----
     bd = pcbnew.LoadBoard(PCB)
@@ -153,6 +160,8 @@ def main():
         return any(p.IsOnLayer(L) and p.GetEffectiveShape(L).Collide(s_, r) for p in smd for L in (pcbnew.F_Cu, pcbnew.B_Cu))
     sizes = sorted({(pcbnew.ToMM(v.GetWidth(pcbnew.F_Cu)), pcbnew.ToMM(v.GetDrill())) for v in vias})
     widths = [pcbnew.ToMM(t.GetWidth()) for t in bd.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T]
+    STACK = re.search(r"'stackup':\s*'([^']+)'", open(os.path.join(HERE, 'route_pcb.py')).read()).group(1)
+    thin = ''.join(f"  - {k}: {v['code']} {v['note']}\n" for k, v in JLC.items() if not k.startswith('_') and v.get('note'))
     ANT = sorted({pcbnew.ToMM(t.GetWidth()) for t in bd.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname().startswith('RF_')})
     with open(os.path.join(OUT, 'ASSEMBLY_NOTES.md'), 'w') as f:
         f.write(f"""# Totem board v1: order and assembly notes (JLCPCB)
@@ -167,20 +176,29 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
 - **Via in pad: {sum(on_pad(v) for v in vias)} vias sit on or touch a part's pad. Order the via-in-pad process
   (epoxy filled and capped).** Without it solder runs down the holes.
 - Smallest track {min(widths):.2f} mm, smallest spacing 0.10 mm, copper to edge 0.2 mm.
-- Antenna track: {ANT} mm wide is a placeholder. Ask for controlled impedance, take the 50 ohm width
-  for the chosen stack-up from JLCPCB's impedance calculator, and change it in route_pcb.py first.
+- Antenna track: {ANT} mm wide. This is the 50 ohm width from JLCPCB's impedance calculator for
+  stack-up **{STACK}** (read {JLC['_impedance']['date']}): {JLC['_impedance']['note']}
+  Order with "Specify Stackup: Yes" and pick {STACK}. With the default stack-up the track would be about 68 ohm.
 - Outline: main board plus a snap-off tail joined by a bridge; the tail (USB-C, two buttons, test
   pads) is cut off after bring-up.
 
 ## Assembly order
 - Standard assembly (not Economic), both sides.
 - X-ray inspection of U1 (the ESP32-S3 chip): its pads are under the body.
-- Files: totem_board_v1_bom_jlc.csv, totem_board_v1_cpl_jlc.csv. JLCPCB part numbers are blank:
-  pick each from stock and check the footprint matches (most passives are 0201).
-- R16 is not fitted (DNP).
-- Check every part's rotation in JLCPCB's placement preview before paying; watch U1 pin 1,
-  the three regulators, the microphone and the two lights.
+- Files: totem_board_v1_bom_jlc.csv, totem_board_v1_cpl_jlc.csv. The JLCPCB part numbers are filled in
+  from hardware/jlc_parts.json (picked from JLCPCB's stock on the date in that file; all are
+  extended-library parts). Check stock again on the day. Lines without a number: {missing or 'none'}.
+{thin}- R16 is not fitted (DNP).
+- Rotation: bottom-side rotations in the placement file follow JLCPCB's rule (180 minus KiCad's).
+  JLCPCB's own zero position for each part number is only visible in its placement preview after
+  the files are uploaded to a signed-in account, so it was NOT checked here. In the preview look at:
+  U1 (pin-1 dot), U2 U3 U4 U5 (five-pin parts, the usual ones to come out turned), U6, MK1, J1, J3,
+  D1 D2 D3 (polarity), SW1 SW2. Also choose "Confirm Parts Placement: Yes" so JLCPCB's engineers
+  send a picture to approve before they build.
 - Battery, speaker, camera cable, antenna and touch wire are soldered or plugged by hand afterwards.
+
+## Price check ({JLC['_price']['date']}, JLCPCB quote page, not signed in)
+{JLC['_price']['text']}
 
 ## Before ordering
 - Print totem_board_v1_print_1to1.pdf at 100 %, measure the 10 mm bar, and lay the real camera
