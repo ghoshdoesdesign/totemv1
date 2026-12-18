@@ -17,7 +17,7 @@ ESP = os.path.join(HW, 'lib', 'Espressif.pretty')
 MM = pcbnew.FromMM
 
 # ---------- outline (mm) ----------
-L = float(os.environ.get('BOARD_LEN', '27.0'))   # main board length
+L = float(os.environ.get('BOARD_LEN', '30.0'))   # main board length
 W = 11.0                                          # main board width
 TAIL = 16.0                                       # snap-off USB tail length
 GAP = 0.8                                         # routed slot width between board and tail
@@ -107,7 +107,7 @@ BACK_PASSIVE_NETS = {'CAM_2V8', 'CAM_AVDD', 'CAM_1V5', 'CAM_1V5_EN', 'CAM_SIOD',
 TAIL_REFS = {'J3', 'SW1', 'SW2', 'R20', 'R21'} | {r for r in ['TP_3V3', 'TP_EN', 'TP_IO0', 'TP_TX', 'TP_RX',
                                                               'TP_DP', 'TP_DN', 'TP_GND']}
 BACK_PADS = {'BAT+', 'BAT-', 'SPK+', 'SPK-', 'TOUCH', 'CHG+', 'CHG-'}
-U23_X = float(os.environ.get('U23_X', '16.0' if os.environ.get('FLOOR', 'B') != 'B' else '18.6'))   # x of the regulator column right of U1
+U23_X = float(os.environ.get('U23_X', '16.0' if os.environ.get('FLOOR', 'B') != 'B' else '19.5'))   # x of the regulator column right of U1
 HOLE_CLEAR = 0.6  # mm, back-side keep-clear around the microphone's sound port
 
 
@@ -180,7 +180,7 @@ def grow(r, d):
 
 # routing room (proposed): only U1's own decoupling capacitors may sit within U1_RING of U1's pads on
 # the front, so its signal pins can fan out; other parts keep PART_GAP between courtyards for tracks
-U1_RING = float(os.environ.get('U1_RING', '1.0'))
+U1_RING = float(os.environ.get('U1_RING', '1.8'))
 PART_GAP = float(os.environ.get('PART_GAP', '0.15'))
 
 

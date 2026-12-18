@@ -83,3 +83,12 @@ regulators and amplifier needed 2 more mm: the main board is 27 mm.
 - Best result so far: 28 connections open (Freerouting with layer 3 as a signal layer). Neither router
   completes the 27 x 11 mm board: on all three signal layers the vias, the camera connector's pad row
   on the back and the parts on both sides leave too little room.
+
+### 2026-12-18 (30 mm trial): routing still incomplete, NOT FOR ORDER
+- Main board 30 x 11 mm (owner's decision), U2/U3 column at x 19.5, 1.8 mm routing band round U1.
+- Pin escapes are placed in a staggered pattern, then best-first; 3 U1 pins are left to the router.
+- Freerouting leaves 17 connections open (KiCad's check counts 32 after rule-breaking tracks are removed).
+- `finish_routes.py` now negotiates (nets may overlap at a rising cost, conflicting nets are redone each
+  round; search in `astar.c`). It does not settle: about 30 nets stay in conflict after 29 rounds.
+- Cause measured: only about 21 % of the main board can take a via (clear of pads on both sides), and
+  almost none round U1 and the camera connector J1.

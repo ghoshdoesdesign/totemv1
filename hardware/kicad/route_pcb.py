@@ -226,42 +226,67 @@ def pin_escape(board, ref, skip=('', 'GND', 'RF_A', 'RF_B')):
     for sd, qs in groups.items():
         qs.sort(key=lambda q: q.GetPosition().y if sd[0] else q.GetPosition().x)
         for i, q in enumerate(qs): parity[q.GetNumber()] = i
-    for p in pads:
-        if p.GetNumber() not in parity: continue
-        n = p.GetNetname()
-        pc, sh = p.GetPosition(), p.GetEffectiveShape(layer)
-        if any(t.GetNetname() == n and (sh.Collide(pcbnew.SEG(t.GetStart(), t.GetStart()), 0) or
-                                        sh.Collide(pcbnew.SEG(t.GetEnd(), t.GetEnd()), 0)) for t in tracks):
-            continue                                           # already has a locked track (camera fan)
+    def plan(p, general):
+        """Candidate (cost, via point, track path) list for pad p: the staggered pattern spots, or
+        (general) any spot out to 2.4 mm and 1.6 mm sideways, reached by an L-shaped track."""
+        pc = p.GetPosition()
         dx, dy = pc.x - c0.x, pc.y - c0.y
         nx, ny = ((1 if dx > 0 else -1), 0) if abs(dx) > abs(dy) else (0, (1 if dy > 0 else -1))
         bb = p.GetBoundingBox()
         half = (bb.GetWidth() if nx else bb.GetHeight()) / 2
         edge = V(int(pc.x + nx * (half + MM(0.05))), int(pc.y + ny * (half + MM(0.05))))
-        # staggered rows: pins alternate between a near row and a far row, each via on its own pin line
-        # (the far-row track passes between two near-row vias); then any spot further out or sideways
-        k = parity[p.GetNumber()]
-        rows = [0.30, 0.80] if k % 2 == 0 else [0.80, 0.30]
-        cands = [(0, d, 0.0) for d in rows] + [(0, -(2 * half / MM(1) + 0.10 + 0.30), 0.0)] + \
-            [(0, d, 0.0) for d in (1.30, 1.80)]   # negative: under the chip, between the pin row and centre pad
-        for i in range(6, 40):
-            for j in range(-16, 17):
-                cands.append((1, i * 0.05, j * 0.05))
-        cands.sort(key=lambda c: (c[0], c[1] + 1.5 * abs(c[2])) if c[0] else (0, 0))
         def at(d, t):
             return V(int(edge.x + MM(nx * d - ny * t)), int(edge.y + MM(ny * d + nx * t)))
-        for _, d, t in cands:
-            q = at(d, t)
-            path = [pc, edge, q] if t == 0 else [pc, edge, at(d, 0), q]
-            if d < 0: path = [pc, q]
-            if not via_ok(q, n, p): continue
-            if not all(stub_ok(u, v, layer, w, n) for u, v in zip(path, path[1:])): continue
-            net = p.GetNet()
-            vias.append(add_via(board, q, net))
-            for u, v in zip(path, path[1:]): tracks.append(add_track(board, u, v, net, w, layer))
-            done += 1; break
+        out = []
+        if not general:
+            # staggered rows: pins alternate between a near and a far row, each via on its own pin
+            # line (a far-row track passes between two near-row vias); then under the chip, between
+            # the pin row and the centre pad; then further out
+            k = parity[p.GetNumber()]
+            rows = [0.30, 0.80] if k % 2 == 0 else [0.80, 0.30]
+            for d in rows: out.append((0, at(d, 0), [pc, edge, at(d, 0)]))
+            out.append((0, at(-(2 * half / MM(1) + 0.40), 0), [pc, at(-(2 * half / MM(1) + 0.40), 0)]))
+            for d in (1.30, 1.80): out.append((0, at(d, 0), [pc, edge, at(d, 0)]))
         else:
-            left.append(f'{ref}.{p.GetNumber()} {n}')
+            for i in range(6, 49):
+                for j in range(-32, 33):
+                    d, t = i * 0.05, j * 0.05
+                    out.append((d + 1.5 * abs(t), at(d, t), [pc, edge, at(d, 0), at(d, t)] if j else [pc, edge, at(d, 0)]))
+            out.sort(key=lambda c: c[0])
+        return out
+
+    def first_ok(p, general):
+        n = p.GetNetname()
+        for cost, q, path in plan(p, general):
+            if via_ok(q, n, p) and all(stub_ok(u, v, layer, w, n) for u, v in zip(path, path[1:])):
+                return cost, q, path
+        return None
+
+    def place(p, q, path):
+        net = p.GetNet()
+        vias.append(add_via(board, q, net))
+        for u, v in zip(path, path[1:]):
+            if u != v: tracks.append(add_track(board, u, v, net, w, layer))
+
+    pending = []
+    for p in pads:
+        if p.GetNumber() not in parity: continue
+        n = p.GetNetname()
+        sh = p.GetEffectiveShape(layer)
+        if any(t.GetNetname() == n and (sh.Collide(pcbnew.SEG(t.GetStart(), t.GetStart()), 0) or
+                                        sh.Collide(pcbnew.SEG(t.GetEnd(), t.GetEnd()), 0)) for t in tracks):
+            continue                                           # already has a locked track (camera fan)
+        r = first_ok(p, False)
+        if r: place(p, r[1], r[2]); done += 1
+        else: pending.append(p)
+    # the rest, cheapest first, so the L-shaped tracks nest instead of crossing
+    while pending:
+        opts = [(r, p) for p in pending for r in [first_ok(p, True)] if r]
+        if not opts: break
+        r, p = min(opts, key=lambda o: o[0][0])
+        place(p, r[1], r[2]); done += 1
+        pending = [q for q in pending if q.GetNumber() != p.GetNumber()]
+    left = [f'{ref}.{p.GetNumber()} {p.GetNetname()}' for p in pending]
     print(f'{ref} pin escapes: {done} vias; left to the router: {left or "none"}', flush=True)
 
 

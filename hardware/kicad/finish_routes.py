@@ -13,7 +13,7 @@ Each pass reads KiCad's own design rules check (JSON):
 At the end, dangling unlocked track ends are trimmed.
 Layers 2 and 3 are planes (ground, 3.3 V) and are not used for tracks.
 """
-import heapq, json, math, os, subprocess, sys, tempfile
+import ctypes, heapq, json, math, os, subprocess, sys, tempfile
 import numpy as np
 from matplotlib.path import Path
 import pcbnew
@@ -34,11 +34,24 @@ VIA_D, VIA_DRILL = ROUTE['via']
 VIA_COST = 1.0 / G    # a via costs as much as 1 mm of track
 RIP = float(os.environ.get('FIN_RIP', '2.0')) / G
 DEBUG = os.environ.get('FIN_DEBUG') == '1'   # crossing another net's autorouted track
-HIST = 4.0 / G
+HIST = 0.5 / G
 LAYERS = (pcbnew.F_Cu, pcbnew.B_Cu)
 WIDTH = {n: w for _, (w, _, nets) in ROUTE['classes'].items() for n in nets}
 STEPS = [(1, 0, 1.0), (-1, 0, 1.0), (0, 1, 1.0), (0, -1, 1.0),
          (1, 1, 1.4142), (1, -1, 1.4142), (-1, 1, 1.4142), (-1, -1, 1.4142)]
+
+
+def _lib():
+    so = os.path.join(HERE, 'libastar.so')
+    src = os.path.join(HERE, 'astar.c')
+    if not os.path.exists(so) or os.path.getmtime(so) < os.path.getmtime(src):
+        subprocess.run(['gcc', '-O2', '-shared', '-fPIC', '-o', so, src, '-lm'], check=True)
+    lib = ctypes.CDLL(so)
+    lib.astar.restype = ctypes.c_int
+    return lib
+
+
+LIB = _lib()
 
 
 def drc(path):
@@ -87,7 +100,14 @@ class Grid:
             for h in range(poly.HoleCount(i)):          # zone fills have holes round other nets' copper
                 o = poly.Hole(i, h)
                 hp = np.array([(TO(o.CPoint(k).x), TO(o.CPoint(k).y)) for k in range(o.PointCount())])
-                if len(hp) >= 3: inside &= ~Path(hp).contains_points(q).reshape(sx.shape)
+                if len(hp) < 3: continue
+                hx0, hy0 = self.cell(hp[:, 0].min(), hp[:, 1].min())
+                hx1, hy1 = self.cell(hp[:, 0].max(), hp[:, 1].max())
+                hx0, hy0 = max(hx0, ix0), max(hy0, iy0); hx1, hy1 = min(hx1 + 1, ix1), min(hy1 + 1, iy1)
+                if hx1 < hx0 or hy1 < hy0: continue
+                sub = (slice(hy0 - iy0, hy1 - iy0 + 1), slice(hx0 - ix0, hx1 - ix0 + 1))
+                qq = np.c_[sx[sub].ravel(), sy[sub].ravel()]
+                inside[sub] &= ~Path(hp).contains_points(qq).reshape(sx[sub].shape)
             out.append((iy0, iy1 + 1, ix0, ix1 + 1, inside))
         return out
 
@@ -179,6 +199,9 @@ class SoftCover:
     def add(self, it, sign):
         for L in layers_of(it):
             for iy0, iy1, ix0, ix1, sub in self.parts(it, L): self.tot[L][iy0:iy1, ix0:ix1] += sign * sub
+
+    def blocked_at(self, L, y, x):
+        return self.tot[L][y, x] > 0
 
     def blocked(self, L, own_items):
         t = self.tot[L].copy()
@@ -281,22 +304,31 @@ def route_pass(board, hist, budget=int(os.environ.get('FIN_BUDGET', '400'))):
             planes[k] = m
         return planes[k]
 
+    zcache, icache = {}, {}
+
     def cells(group, w):
         """Goal mask per layer for a group of same-net copper, and a via-to-plane mask."""
         m = {L: np.zeros((g.ny, g.nx), bool) for L in LAYERS}
+        zm = {L: np.zeros((g.ny, g.nx), bool) for L in LAYERS}
         pm = np.zeros((g.ny, g.nx), bool)
         for it in group:
             if it.Type() == pcbnew.PCB_ZONE_T:
                 for L in LAYERS:
-                    if it.IsOnLayer(L): m[L] |= g.raster(it.GetFilledPolysList(L))
+                    if it.IsOnLayer(L):
+                        k = (it.m_Uuid.AsString(), L)
+                        if k not in zcache: zcache[k] = g.raster(it.GetFilledPolysList(L))
+                        zm[L] |= zcache[k]
                 if any(it.IsOnLayer(L) and L not in LAYERS for L in (pcbnew.In1_Cu, pcbnew.In2_Cu)): pm |= plane_mask(it)
                 continue
             for L in layers_of(it):
-                d = -min(w / 2, 0.05) if it.Type() == pcbnew.PCB_PAD_T else 0
-                r = g.raster(item_poly(it, L, d))
-                if not r.any(): r = g.raster(item_poly(it, L, 0))
-                m[L] |= r
-        return m, pm
+                k = (it.m_Uuid.AsString(), L, round(w, 3))
+                if k not in icache:
+                    d = -min(w / 2, 0.05) if it.Type() == pcbnew.PCB_PAD_T else 0
+                    parts = g.raster_parts(item_poly(it, L, d))
+                    if not any(p_[4].any() for p_ in parts): parts = g.raster_parts(item_poly(it, L, 0))
+                    icache[k] = parts
+                for iy0, iy1, ix0, ix1, sub in icache[k]: m[L][iy0:iy1, ix0:ix1] |= sub
+        return m, zm, pm
 
     def nets_open():
         out = {}
@@ -307,98 +339,93 @@ def route_pass(board, hist, budget=int(os.environ.get('FIN_BUDGET', '400'))):
         return out
 
     netname = {p.GetNetCode(): p.GetNetname() for p in pads}
-    opened = nets_open()
-    print(f'  {sum(len(c) - 1 for c in opened.values())} open connections in {len(opened)} nets', flush=True)
-    queue = sorted(opened, key=lambda n: sum(len(c) for c in opened[n]))
-    tries, made, ripped, failed = {}, 0, 0, []
-    while queue and budget > 0:
-        net = queue.pop(0)
-        items = pads + list(soft_items.values()) + [t for t in hard_items if t.Type() != pcbnew.PCB_PAD_T]
-        comps = components(board, net, items, zones)
-        if len(comps) < 2: continue
-        tries[net] = tries.get(net, 0) + 1
-        if tries[net] > 6: failed.append(netname[net] + ' (gave up)'); continue
-        budget -= 1
-        name = [it for it in comps[0]][0].GetNetname()
-        w = WIDTH.get(name, 0.10)
-        # the smallest group (no zone) is the source; everything else of the net is the goal
+    vhole_parts = {}
+    def vh_mask(v):
+        k = v.m_Uuid.AsString()
+        if k not in vhole_parts: vhole_parts[k] = via_hole(v.GetPosition()).astype(np.int16)
+        return vhole_parts[k]
+
+    def drop(r):
+        for cv in scovers.values(): cv.add(r, -1)
+        if r.Type() == pcbnew.PCB_VIA_T: vholes[...] -= vh_mask(r)
+        del soft_items[r.m_Uuid.AsString()]
+        remove(board, r)
+
+    def keep(t):
+        soft_items[t.m_Uuid.AsString()] = t
+        for cv in scovers.values(): cv.add(t, 1)
+        if t.Type() == pcbnew.PCB_VIA_T: vholes[...] += vh_mask(t)
+
+    def search(net, name, w, comps, pfac):
+        """A* from the smallest group of the net to the rest; other nets' autorouted copper costs
+        pfac * RIP per cell (negotiated: it may be overlapped, and the overlap is resolved later)."""
         comps.sort(key=lambda c: (any(it.Type() == pcbnew.PCB_ZONE_T for it in c), len(c)))
-        src_m, _ = cells(comps[0], w)
+        src_m, src_z, _ = cells(comps[0], w)
         dst_m = {L: np.zeros((g.ny, g.nx), bool) for L in LAYERS}; dst_p = np.zeros((g.ny, g.nx), bool)
+        dst_z = {L: np.zeros((g.ny, g.nx), bool) for L in LAYERS}
         for c in comps[1:]:
-            m, pm = cells(c, w)
-            for L in LAYERS: dst_m[L] |= m[L]
+            m, zm, pm = cells(c, w)
+            for L in LAYERS: dst_m[L] |= m[L]; dst_z[L] |= zm[L]
             dst_p |= pm
         infl = w / 2 + CLR + MARGIN
         vinfl = VIA_D / 2 + CLR + MARGIN
         own = [t for t in soft_items.values() if t.GetNetCode() == net]
         hc, sc, vh, vs = hcover(infl), scover(infl), hcover(vinfl), scover(vinfl)
+        cost = pfac * RIP
         passable = {L: ~hc.blocked(L, net) & ~no_track(L, w / 2) for L in LAYERS}
-        penalty = {L: np.where(sc.blocked(L, own), RIP, 0.0) + HIST * H[i] for i, L in enumerate(LAYERS)}
+        # a pour was filled before this pass: only where no other copper has since been laid is it a goal
+        for L in LAYERS:
+            free = passable[L] & ~sc.blocked(L, own)
+            dst_m[L] |= dst_z[L] & free
+            src_m[L] = src_m[L] | (src_z[L] & free)
+        penalty = {L: np.where(sc.blocked(L, own), cost, 0.0) + HIST * H[i] for i, L in enumerate(LAYERS)}
         via_ok = ~via_block
         for L in LAYERS: via_ok &= ~vh.blocked(L, net)
         for t in own:
-            if t.Type() == pcbnew.PCB_VIA_T: via_ok &= ~via_hole(t.GetPosition())
+            if t.Type() == pcbnew.PCB_VIA_T: via_ok &= ~(vh_mask(t) > 0)
         vsb = vholes > 0
+        for t in own:
+            if t.Type() == pcbnew.PCB_VIA_T: vsb &= ~(vh_mask(t) > 0) | (vholes > vh_mask(t))
         for L in LAYERS: vsb |= vs.blocked(L, own)
-        via_pen = np.where(vsb, RIP, 0.0)
+        via_pen = np.where(vsb, cost, 0.0) + HIST * H.max(axis=0)
         plane_goal = dst_p & via_ok
         goal = [dst_m[L] for L in LAYERS]
         anyg = plane_goal.copy()
         for gm in goal: anyg |= gm
         ys, xs = np.nonzero(anyg)
-        if not len(xs) or not any(src_m[L].any() for L in LAYERS):
-            failed.append(name); continue
-        best, prev, hq = {}, {}, []
-        # heuristic: distance to the nearest goal cell, from a coarse distance map
-        step = 8
-        gx, gy = xs[::max(1, len(xs) // 4000)], ys[::max(1, len(ys) // 4000)]
-        def hfun(x, y):
-            return float(np.min(np.hypot(gx - x, gy - y)))
-        hcache = {}
-        def h(x, y):
-            k = (x // step, y // step)
-            if k not in hcache: hcache[k] = max(0.0, hfun(k[0] * step + step // 2, k[1] * step + step // 2) - step)
-            return hcache[k]
-        for l, L in enumerate(LAYERS):
-            sy, sx = np.nonzero(src_m[L])
-            for x, y in zip(sx.tolist(), sy.tolist()):
-                best[(l, x, y)] = 0.0; heapq.heappush(hq, (h(x, y), 0.0, (l, x, y)))
-        found, n, via_end = None, 0, False
-        while hq and n < 1500000:
-            f, gc, k = heapq.heappop(hq)
-            if gc > best.get(k, 1e18): continue
-            n += 1
-            l, x, y = k
-            if goal[l][y, x] and gc > 0: found = k; break
-            if plane_goal[y, x] and gc > 0: found = k; via_end = True; break
-            L = LAYERS[l]; pas = passable[L]; pen = penalty[L]
-            for sx_, sy_, c in STEPS:
-                X, Y = x + sx_, y + sy_
-                if not (0 <= X < g.nx and 0 <= Y < g.ny): continue
-                isg = goal[l][Y, X]
-                if not isg and not pas[Y, X]: continue
-                if sx_ and sy_ and not isg and not (pas[y, X] and pas[Y, x]): continue
-                ng = gc + c + (0 if isg else pen[Y, X])
-                nk = (l, X, Y)
-                if ng < best.get(nk, 1e18):
-                    best[nk] = ng; prev[nk] = k
-                    heapq.heappush(hq, (ng + h(X, Y), ng, nk))
-            if via_ok[y, x]:
-                for l2 in range(nl):
-                    if l2 == l: continue
-                    nk = (l2, x, y)
-                    if goal[l2][y, x] or passable[LAYERS[l2]][y, x]:
-                        ng = gc + VIA_COST + via_pen[y, x] + penalty[LAYERS[l2]][y, x]
-                        if ng < best.get(nk, 1e18):
-                            best[nk] = ng; prev[nk] = k
-                            heapq.heappush(hq, (ng + h(x, y), ng, nk))
-        if not found:
-            failed.append(f'{name} ({n})'); continue
-        path = [found]
-        while path[-1] in prev: path.append(prev[path[-1]])
-        path.reverse()
+        if not len(xs) or not any(src_m[L].any() for L in LAYERS): return None, False, 0
+        A_ = g.ny * g.nx
+        pas_a = np.ascontiguousarray(np.stack([passable[L] for L in LAYERS]), dtype=np.uint8)
+        pen_a = np.ascontiguousarray(np.stack([penalty[L] for L in LAYERS]), dtype=np.float32)
+        goal_a = np.ascontiguousarray(np.stack(goal), dtype=np.uint8)
+        src_a = np.ascontiguousarray(np.stack([src_m[L] for L in LAYERS]), dtype=np.uint8)
+        pg_a = np.ascontiguousarray(plane_goal, dtype=np.uint8)
+        vo_a = np.ascontiguousarray(via_ok, dtype=np.uint8)
+        vp_a = np.ascontiguousarray(via_pen, dtype=np.float32)
+        cap = 200000
+        out = np.zeros(cap, np.int32); ve = ctypes.c_int(0); ex = ctypes.c_long(0)
+        P = lambda arr: arr.ctypes.data_as(ctypes.c_void_p)
+        ln = LIB.astar(nl, g.ny, g.nx, P(pas_a), P(pen_a), P(goal_a), P(pg_a), P(vo_a), P(vp_a), P(src_a),
+                       ctypes.c_float(VIA_COST), ctypes.c_long(3000000), P(out), cap, ctypes.byref(ve), ctypes.byref(ex))
+        n = ex.value
+        if ln == 0: return None, False, n
+        path = [(int(i) // A_, int(i) % A_ % g.nx, int(i) % A_ // g.nx) for i in out[:ln]]
+        via_end = bool(ve.value)
+        if DEBUG:
+            ch = [(a_, b_) for a_, b_ in zip(path, path[1:]) if a_[0] != b_[0]]
+            print(f'    {name}: {len(path)} cells, {len(ch)} vias ({sum(via_pen[b_[2], b_[1]] > 0 for a_, b_ in ch)} '
+                  f'penalised, {sum(not via_ok[b_[2], b_[1]] for a_, b_ in ch)} not allowed), '
+                  f'{sum(penalty[LAYERS[c[0]]][c[2], c[1]] >= cost for c in path)} penalised cells, '
+                  f'{sum(not passable[LAYERS[c[0]]][c[2], c[1]] and not goal[c[0]][c[2], c[1]] for c in path[1:])} blocked cells, expanded {n}', flush=True)
+        for c in path:                       # history: cells where this net overlapped another
+            if cost > 0 and sc.blocked_at(LAYERS[c[0]], c[2], c[1]): H[c[0], c[2], c[1]] += 1
+        rv = int(round((VIA_D / 2 + CLR) / G))
+        for a_, b_ in zip(path, path[1:]):   # and round every via that overlapped
+            if a_[0] != b_[0] and vsb[b_[2], b_[1]]:
+                H[:, max(0, b_[2] - rv):b_[2] + rv + 1, max(0, b_[1] - rv):b_[1] + rv + 1] += 1
+        return path, via_end, n
 
+    def build(path, via_end, name, w):
         nobj, new = board.FindNet(name), []
         def add_via(c):
             v = pcbnew.PCB_VIA(board); v.SetPosition(g.xy(c[1], c[2]))
@@ -421,45 +448,88 @@ def route_pass(board, hist, budget=int(os.environ.get('FIN_BUDGET', '400'))):
                 run.append(c)
         flush(run)
         if via_end: add_via(path[-1])
-        # rip up other nets' autorouted copper that the new copper touches
-        rip = []
-        for s in list(soft_items.values()):
-            if s.GetNetCode() == net: continue
-            for t in new:
-                common = [L for L in layers_of(t) if L in layers_of(s)]
-                hole = t.Type() == pcbnew.PCB_VIA_T and s.Type() == pcbnew.PCB_VIA_T and \
-                    (t.GetPosition() - s.GetPosition()).EuclideanNorm() < MM(VIA_DRILL + HOLE_CLR)
-                if hole or any(t.GetEffectiveShape(L).Collide(s.GetEffectiveShape(L), MM(CLR) - 1) for L in common):
-                    rip.append(s); break
-        npen = 0
-        for c in path:
-            if penalty[LAYERS[c[0]]][c[2], c[1]] >= RIP: H[c[0], c[2], c[1]] += 1; npen += 1
-        if DEBUG and rip:
-            print(f'    {name}: {len(path)} cells, {npen} penalised, cost {best[found]:.0f}, ripped '
-                  f'{[(r.GetNetname(), b_.GetLayerName(r.GetLayer()) if r.Type() == pcbnew.PCB_TRACE_T else "via") for r in rip for b_ in [board]]}', flush=True)
-        def drop(r):
-            for cv in scovers.values(): cv.add(r, -1)
-            if r.Type() == pcbnew.PCB_VIA_T: vholes[...] -= via_hole(r.GetPosition())
-            del soft_items[r.m_Uuid.AsString()]
-            remove(board, r)
-        hit = set()
-        for r in rip:
-            drop(r); hit.add(r.GetNetCode())
-            if r.GetNetCode() not in queue: queue.append(r.GetNetCode())
-        # what is left of a ripped net that no longer touches a pad or zone goes too
-        for hn in hit:
-            items_ = pads + list(soft_items.values()) + [t for t in hard_items if t.Type() != pcbnew.PCB_PAD_T]
-            for comp in components(board, hn, items_, zones):
-                if all(it.Type() in (pcbnew.PCB_TRACE_T, pcbnew.PCB_VIA_T) and soft(it) for it in comp):
-                    for it in comp: drop(it); ripped += 1
-        ripped += len(rip)
-        for t in new:
-            soft_items[t.m_Uuid.AsString()] = t
-            for cv in scovers.values(): cv.add(t, 1)
-            if t.Type() == pcbnew.PCB_VIA_T:
-                vholes += via_hole(t.GetPosition())
-        made += 1
-        if len(comps) > 2 and net not in queue: queue.insert(0, net)
+        return new
+
+    def bbox(it):
+        b_ = it.GetBoundingBox(); m = MM(CLR)
+        return (b_.GetLeft() - m, b_.GetTop() - m, b_.GetRight() + m, b_.GetBottom() + m)
+
+    def conflicts(items):
+        """Other nets whose autorouted copper breaks clearance with these items."""
+        out = set()
+        boxes = [(t, bbox(t)) for t in items]
+        for s_ in soft_items.values():
+            if s_.GetNetCode() == items[0].GetNetCode(): continue
+            sb = bbox(s_)
+            for t, tb in boxes:
+                if tb[0] > sb[2] or sb[0] > tb[2] or tb[1] > sb[3] or sb[1] > tb[3]: continue
+                common = [L for L in layers_of(t) if L in layers_of(s_)]
+                hole = t.Type() == pcbnew.PCB_VIA_T and s_.Type() == pcbnew.PCB_VIA_T and \
+                    (t.GetPosition() - s_.GetPosition()).EuclideanNorm() < MM(VIA_DRILL + HOLE_CLR)
+                if hole or any(t.GetEffectiveShape(L).Collide(s_.GetEffectiveShape(L), MM(CLR) - 1) for L in common):
+                    out.add(s_.GetNetCode())
+                    if DEBUG:
+                        kind = lambda i: 'via' if i.Type() == pcbnew.PCB_VIA_T else board.GetLayerName(i.GetLayer())
+                        print(f'      {t.GetNetname()} {kind(t)} x {s_.GetNetname()} {kind(s_)} at '
+                              f'{TO(t.GetPosition().x):.2f},{TO(t.GetPosition().y):.2f} hole={hole}', flush=True)
+                    break
+        return out
+
+    def all_items():
+        return pads + list(soft_items.values()) + [t for t in hard_items if t.Type() != pcbnew.PCB_PAD_T]
+
+    def route_net(net, pfac):
+        """Rip this net's autorouted copper and route it again in full."""
+        for t in [t for t in soft_items.values() if t.GetNetCode() == net]: drop(t)
+        name = netname[net]; w = WIDTH.get(name, 0.10); made_, fails = 0, 0
+        while True:
+            comps = components(board, net, all_items(), zones)
+            if len(comps) < 2: break
+            path, via_end, n = search(net, name, w, comps, pfac)
+            if path is None: fails += 1; break
+            for t in build(path, via_end, name, w): keep(t)
+            made_ += 1
+        return made_, fails
+
+    netname = {p.GetNetCode(): p.GetNetname() for p in pads}
+    # start: nets with open connections, and nets whose autorouted copper already conflicts
+    todo = set(nets_open())
+    for s_ in list(soft_items.values()):
+        if s_.GetNetCode() not in todo:
+            pass
+    print(f'  {len(todo)} nets with open connections', flush=True)
+    made, ripped, failed = 0, 0, []
+    pfac, it_ = float(os.environ.get('FIN_PFAC', '0.5')), 0
+    rng = np.random.default_rng(1)
+    max_it = int(os.environ.get('FIN_ITERS', '25'))
+    while todo and it_ < max_it:
+        it_ += 1
+        order = sorted(todo); rng.shuffle(order)
+        fails, routed_now = [], set()
+        for net in order:
+            m_, f_ = route_net(net, pfac)
+            made += m_; routed_now.add(net)
+            if f_: fails.append(netname[net])
+        # conflicts left after this round: every net in an overlap goes round again
+        nxt = set()
+        for net in routed_now:
+            mine = [t for t in soft_items.values() if t.GetNetCode() == net]
+            if not mine: continue
+            c_ = conflicts(mine)
+            if c_: nxt |= c_ | {net}
+        nxt |= {n for n in routed_now if netname[n] in fails}
+        print(f'  round {it_}: penalty x{pfac:.2f}, rerouted {len(routed_now)} nets, '
+              f'{len(nxt)} still in conflict or open, failed {fails}', flush=True)
+        todo = nxt; failed = fails
+        pfac = min(pfac * 1.3, 50.0)
+    # anything still overlapping cannot stay: remove the conflicting copper of the later net
+    left = 0
+    for net in list(todo):
+        mine = [t for t in soft_items.values() if t.GetNetCode() == net]
+        if mine and conflicts(mine):
+            for t in mine: drop(t)
+            left += 1
+    queue = [None] * left
     names = {}
     for f_ in failed: names[f_] = names.get(f_, 0) + 1
     return made, ripped, names, len(queue)
