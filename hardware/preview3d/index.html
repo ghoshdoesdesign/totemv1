@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Totem board 3-D preview</title>
+<meta name="claude:search" content="Interactive 3-D model of a small four-layer circuit board with its parts, copper tracks and pads, drawn from the board's design file. Drag to rotate, pinch or scroll to zoom, and tap any part to read its name, part number, size and position. Switches show the back side, a see-through board, bare copper, and the camera, battery, speaker and shell around the board. A parts list selects and highlights each of the 80 footprints. Also called a PCB viewer or board preview.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: the model fills the screen like a part on a dark bench; controls float in a top bar,
+   the selected part's card sits bottom left, the parts list slides in from the right. One dark theme by choice. */
+:root {
+  color-scheme: dark;
+  --bench: #151b23;        /* background behind the model */
+  --bench-2: #1e2732;      /* gradient partner */
+  --panel: rgba(21, 28, 37, 0.9);
+  --line: rgba(214, 226, 240, 0.16);
+  --ink: #e9eef4;
+  --muted: #9aa8b8;
+  --gold: #f0b84a;         /* accent: the board's gold pads */
+  --gold-ink: #1b1508;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: radial-gradient(120% 90% at 50% 35%, var(--bench-2), var(--bench));
+  color: var(--ink); font: 400 14px/1.4 var(--font-body); overflow: hidden;
+}
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; width: 100%; height: 100%; touch-action: none; outline: none; cursor: grab; }
+#stage canvas.over { cursor: pointer; }
+#labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+.tag {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font: 500 11px/1 var(--font-body);
+  padding: 4px 7px; border-radius: 3px; background: rgba(13, 18, 24, 0.82); color: var(--ink);
+  border: 1px solid var(--line); will-change: transform;
+}
+.tag::after { content: ""; position: absolute; left: 50%; top: 100%; width: 1px; height: 9px; background: var(--muted); }
+.tag.mech { color: var(--gold); }
+
+header {
+  position: fixed; left: 0; right: 0; top: 0; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+  padding: 10px 16px; pointer-events: none;
+}
+header > * { pointer-events: auto; }
+h1 { font: 600 15px/1.2 var(--font-body); margin: 0; letter-spacing: 0.01em; text-wrap: balance; }
+h1 small { display: block; font: 400 12px/1.3 var(--font-body); color: var(--muted); }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.bar .sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
+button {
+  font: 500 12.5px/1 var(--font-body); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 4px; padding: 8px 10px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+button[aria-pressed="true"] { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+
+#card {
+  position: fixed; left: 16px; bottom: 16px; width: min(340px, calc(100% - 32px)); background: var(--panel);
+  border: 1px solid var(--line); border-left: 3px solid var(--gold); border-radius: 4px; padding: 12px 14px;
+}
+#card h2 { font: 600 15px/1.25 var(--font-body); margin: 0 26px 2px 0; }
+#card .ref { font: 500 12px/1.3 var(--font-mono); color: var(--gold); }
+#card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 8px 0 0; font-size: 12.5px; }
+#card dt { color: var(--muted); }
+#card dd { margin: 0; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+#card .note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+#card .x { position: absolute; right: 6px; top: 6px; padding: 5px 8px; background: none; border: 0; color: var(--muted); font-size: 14px; }
+#hint { margin: 0; font-size: 12.5px; color: var(--muted); }
+#note { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--gold); max-width: 70ch; }
+#note[hidden] { display: none; }
+
+#list {
+  position: fixed; right: 0; top: 0; bottom: 0; width: min(330px, 100%); background: var(--panel); border-left: 1px solid var(--line);
+  display: flex; flex-direction: column; transform: translateX(100%); transition: transform 0.2s ease; visibility: hidden; z-index: 5;
+}
+#list.open { transform: none; visibility: visible; }
+#list .top { display: flex; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); align-items: center; }
+#list input {
+  flex: 1; min-width: 0; font: 400 13px/1 var(--font-body); color: var(--ink); background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line); border-radius: 4px; padding: 8px 9px;
+}
+#rows { overflow-y: auto; flex: 1; padding: 4px 0 12px; }
+#rows h3 { font: 600 11px/1 var(--font-body); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin: 12px 12px 4px; }
+#rows button {
+  display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 0;
+  background: none; padding: 7px 12px; font-weight: 400; align-items: baseline;
+}
+#rows button:hover, #rows button.sel { background: rgba(240, 184, 74, 0.14); }
+#rows .r { font: 500 12px/1.2 var(--font-mono); color: var(--gold); }
+#rows .v { color: var(--muted); font-size: 11.5px; display: block; }
+#rows .s { font-size: 11px; color: var(--muted); }
+#fail { position: fixed; inset: 0; display: none; place-items: center; padding: 24px; text-align: center; }
+@media (max-width: 560px) {
+  h1 small { display: none; }
+  .bar .sep { display: none; }
+  button { padding: 7px 8px; }
+  #card { bottom: 10px; left: 10px; width: calc(100% - 20px); }
+  header { padding: 8px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { #list { transition: none; } }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="labels"></div>
+
+<header>
+  <h1>Totem board v1<small>3-D preview from the routed board file. Drag to rotate, pinch or scroll to zoom.</small></h1>
+  <div class="bar" role="toolbar" aria-label="View">
+    <button type="button" id="vFront">Front</button>
+    <button type="button" id="vBack">Back</button>
+    <button type="button" id="vAngle">Angle</button>
+    <span class="sep"></span>
+    <button type="button" id="tNames" aria-pressed="true">Names</button>
+    <button type="button" id="tParts" aria-pressed="true">Parts</button>
+    <button type="button" id="tCopper" aria-pressed="false">Bare copper</button>
+    <button type="button" id="tXray" aria-pressed="false">See-through</button>
+    <span class="sep"></span>
+    <button type="button" id="tMech" aria-pressed="false">Camera, battery, speaker</button>
+    <button type="button" id="tShell" aria-pressed="false">Shell</button>
+    <span class="sep"></span>
+    <button type="button" id="tList" aria-pressed="false">Parts list</button>
+  </div>
+  <p id="note" hidden>The USB tail is hidden here: it is snapped off before the board goes into the shell. The camera, battery, speaker and shell sit where the fit study proposes; none of these positions is final.</p>
+</header>
+
+<aside id="card" aria-live="polite">
+  <p id="hint">Tap a part to see what it is. Two fingers (or right-drag) move the board.</p>
+</aside>
+
+<aside id="list" aria-label="Parts list">
+  <div class="top">
+    <input id="q" type="search" placeholder="Find a part, e.g. U1 or microphone" aria-label="Find a part">
+    <button type="button" id="listClose" aria-label="Close parts list">Close</button>
+  </div>
+  <div id="rows"></div>
+</aside>
+
+<div id="fail"><p>This browser could not start 3-D drawing (WebGL), so the model cannot be shown here.</p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="data.js"></script>
+<script>
+(function () {
+  'use strict';
+  var D = window.TOTEM, T3 = window.THREE;
+  var $ = function (id) { return document.getElementById(id); };
+  if (!D || !T3) { $('fail').style.display = 'grid'; $('fail').firstChild.textContent = 'The model data or the 3-D library did not load.'; return; }
+  var T = D.t;                                  // board thickness; back face y = 0, front face y = T
+  var stage = $('stage'), renderer;
+  try { renderer = new T3.WebGLRenderer({ antialias: true, alpha: true }); }
+  catch (e) { $('fail').style.display = 'grid'; return; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.localClippingEnabled = true;
+  stage.appendChild(renderer.domElement);
+  var canvas = renderer.domElement; canvas.tabIndex = 0; canvas.setAttribute('aria-label', '3-D model of the board');
+
+  var scene = new T3.Scene();
+  var camera = new T3.PerspectiveCamera(32, 1, 1, 600);
+  scene.add(camera);
+  scene.add(new T3.HemisphereLight(0xffffff, 0x9aa6b4, 0.62));
+  var sun = new T3.DirectionalLight(0xffffff, 0.5); sun.position.set(0.5, 0.9, 1.2); camera.add(sun);
+  sun.target.position.set(0, 0, -1); camera.add(sun.target);
+
+  // ---------- geometry helpers (board x -> x, board y -> z, up -> y) ----------
+  function shapeOf(pts) {
+    var s = new T3.Shape();
+    for (var i = 0; i < pts.length; i++) { if (i) s.lineTo(pts[i][0], pts[i][1]); else s.moveTo(pts[i][0], pts[i][1]); }
+    s.closePath(); return s;
+  }
+  function flat(pts, y) { var g = new T3.ShapeGeometry(shapeOf(pts)); g.rotateX(Math.PI / 2); g.translate(0, y, 0); return g; }
+  function slab(shape, yTop, depth) {
+    var g = new T3.ExtrudeGeometry(shape, { depth: depth, bevelEnabled: false, curveSegments: 1 });
+    g.rotateX(Math.PI / 2); g.translate(0, yTop, 0); return g;
+  }
+  function mat(color, o) {
+    o = o || {};
+    return new T3.MeshStandardMaterial({ color: color, roughness: o.rough == null ? 0.62 : o.rough, metalness: o.metal || 0,
+      flatShading: !!o.flat, side: T3.DoubleSide, transparent: !!o.opacity, opacity: o.opacity || 1, depthWrite: !o.opacity });
+  }
+  function disc(buf, x, z, r, y, n) {
+    var b = buf.p.length / 3; buf.p.push(x, y, z);
+    for (var i = 0; i < n; i++) { var a = 2 * Math.PI * i / n; buf.p.push(x + r * Math.cos(a), y, z + r * Math.sin(a)); }
+    for (i = 0; i < n; i++) buf.i.push(b, b + 1 + i, b + 1 + (i + 1) % n);
+  }
+  function bufMesh(buf, material) {
+    var g = new T3.BufferGeometry();
+    g.setAttribute('position', new T3.Float32BufferAttribute(buf.p, 3)); g.setIndex(buf.i); g.computeVertexNormals();
+    return new T3.Mesh(g, material);
+  }
+  function trackMesh(segs, y, material) {
+    var buf = { p: [], i: [] };
+    segs.forEach(function (s) {
+      var dx = s[2] - s[0], dz = s[3] - s[1], L = Math.hypot(dx, dz), h = s[4] / 2;
+      if (L > 1e-6) {
+        var nx = -dz / L * h, nz = dx / L * h, b = buf.p.length / 3;
+        buf.p.push(s[0] + nx, y, s[1] + nz, s[0] - nx, y, s[1] - nz, s[2] - nx, y, s[3] - nz, s[2] + nx, y, s[3] + nz);
+        buf.i.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      }
+      disc(buf, s[0], s[1], h, y, 8); disc(buf, s[2], s[3], h, y, 8);
+    });
+    return bufMesh(buf, material);
+  }
+
+  // ---------- the board ----------
+  var board = new T3.Group(); scene.add(board);
+  var M = {
+    body: mat(0x0f4f33, { rough: 0.5 }), pour: mat(0x16633f, { rough: 0.5 }), track: mat(0x218a56, { rough: 0.45 }),
+    inner: mat(0x58a6ff, { rough: 0.5 }), pad: mat(0xdcb44e, { rough: 0.35, metal: 0.55 }), hole: mat(0x0a0d10, { rough: 0.9 }),
+    via: mat(0x218a56, { rough: 0.45 })
+  };
+  var bodyMesh = new T3.Mesh(slab(shapeOf(D.outline), T, T), M.body); board.add(bodyMesh);
+  var EPS = 0.012;
+  var cut = D.mech.tail_cut, tailPlane = [new T3.Plane(new T3.Vector3(1, 0, 0), -cut.x)];
+  var cap = new T3.Mesh(new T3.PlaneGeometry(cut.z1 - cut.z0, T), M.body); cap.rotation.y = Math.PI / 2;
+  cap.position.set(cut.x + 0.002, T / 2, (cut.z0 + cut.z1) / 2); cap.visible = false; board.add(cap);
+  var pours = new T3.Group(); board.add(pours);
+  D.zones.F.forEach(function (p) { pours.add(new T3.Mesh(flat(p, T + EPS), M.pour)); });
+  D.zones.B.forEach(function (p) { pours.add(new T3.Mesh(flat(p, -EPS), M.pour)); });
+  var outerTracks = new T3.Group(); board.add(outerTracks);
+  outerTracks.add(trackMesh(D.tracks.F, T + 2 * EPS, M.track));
+  outerTracks.add(trackMesh(D.tracks.B, -2 * EPS, M.track));
+  var innerTracks = trackMesh(D.tracks.In2, 0.14, M.inner); innerTracks.visible = false; board.add(innerTracks);
+  (function () {
+    var v = { p: [], i: [] }, h = { p: [], i: [] };
+    D.vias.forEach(function (q) {
+      disc(v, q[0], q[1], q[2] / 2, T + 2.5 * EPS, 14); disc(v, q[0], q[1], q[2] / 2, -2.5 * EPS, 14);
+      disc(h, q[0], q[1], q[3] / 2, T + 3.5 * EPS, 10); disc(h, q[0], q[1], q[3] / 2, -3.5 * EPS, 10);
+    });
+    board.add(bufMesh(v, M.via)); board.add(bufMesh(h, M.hole));
+  })();
+
+  // ---------- parts ----------
+  var partsGroup = new T3.Group(); scene.add(partsGroup);
+  var padsGroup = new T3.Group(); scene.add(padsGroup);
+  var byRef = {}, pickBodies = [], pickPads = [], pickMech = [];
+  var KIND = [['TP_', 'Test point'], ['FB', 'Ferrite bead'], ['C', 'Capacitor'], ['R', 'Resistor'], ['D', 'Indicator light (LED)']];
+  function kindOf(p) {
+    if (p.name) return p.name;
+    if (/^(CHG|BAT|SPK|TOUCH|SW3)/.test(p.ref)) return 'Pad';
+    for (var i = 0; i < KIND.length; i++) if (p.ref.indexOf(KIND[i][0]) === 0) return KIND[i][1];
+    return p.ref;
+  }
+  D.parts.forEach(function (p) {
+    var front = p.side === 'F', g = new T3.Group(); g.userData.ref = p.ref; byRef[p.ref] = p; p.title = kindOf(p);
+    p.tail = p.box[2] < cut.x;
+    if (p.mesh) {
+      p.mesh.forEach(function (m) {
+        var geo = new T3.BufferGeometry(), v = new Float32Array(m.v.length);
+        for (var i = 0; i < v.length; i++) v[i] = m.v[i] * 0.002;
+        geo.setAttribute('position', new T3.BufferAttribute(v, 3)); geo.setIndex(m.i);
+        var c = new T3.Color(m.c), light = c.r + c.g + c.b > 1.8;
+        g.add(new T3.Mesh(geo, mat(m.c, { flat: true, rough: light ? 0.38 : 0.6, metal: light && p.ref[0] !== 'D' ? 0.45 : 0.05 })));
+      });
+    } else if (p.col) {
+      var w = p.box[2] - p.box[0], l = p.box[3] - p.box[1], cx = (p.box[0] + p.box[2]) / 2, cz = (p.box[1] + p.box[3]) / 2;
+      var metal = p.ref === 'MK1' || p.ref === 'J3';
+      var b = new T3.Mesh(new T3.BoxGeometry(w, p.h, l), mat(p.col, { rough: metal ? 0.35 : 0.55, metal: metal ? 0.6 : 0.05 }));
+      b.position.set(cx, front ? T + p.h / 2 : -p.h / 2, cz); g.add(b);
+      if (p.ref === 'U1' || p.ref === 'U6') {          // pin-1 dot on the corner nearest pad 1
+        var p1 = p.pads[0].c, dx = p1[0] < cx ? 1 : -1, dz = p1[1] < cz ? 1 : -1, r = p.ref === 'U1' ? 0.28 : 0.16;
+        var buf = { p: [], i: [] };
+        disc(buf, (dx > 0 ? p.box[0] : p.box[2]) + dx * r * 2.4, (dz > 0 ? p.box[1] : p.box[3]) + dz * r * 2.4, r, front ? T + p.h + 0.01 : -p.h - 0.01, 18);
+        g.add(bufMesh(buf, mat(0xb9bec6)));
+      }
+      if (p.ref === 'J3') {                            // the socket's mouth, on the face away from the board
+        var mouth = new T3.Mesh(new T3.BoxGeometry(0.06, p.h * 0.62, l * 0.88), mat(0x15181c, { rough: 0.8 }));
+        mouth.position.set(p.box[0] - 0.02, T + p.h / 2, cz); g.add(mouth);
+      }
+    }
+    if (g.children.length) { partsGroup.add(g); pickBodies.push(g); }
+    p.group = g;
+    var pg = new T3.Group(); pg.userData.ref = p.ref;
+    p.pads.forEach(function (q) {
+      var y = q.l === 'F' ? T + 3 * EPS : -3 * EPS;
+      pg.add(new T3.Mesh(flat(q.p, y), M.pad));
+      if (q.d) { var hb = { p: [], i: [] }; disc(hb, q.c[0], q.c[1], q.d / 2, q.l === 'F' ? T + 4 * EPS : -4 * EPS, 14); pg.add(bufMesh(hb, M.hole)); }
+    });
+    padsGroup.add(pg); pickPads.push(pg); p.padGroup = pg;
+  });
+
+  // ---------- the rest of the device (proposals from the fit study) ----------
+  var mech = new T3.Group(); mech.visible = false; scene.add(mech);
+  var shell = new T3.Group(); shell.visible = false; scene.add(shell);
+  var mechInfo = [];
+  function boxAt(x0, x1, y0, y1, z0, z1, material) {
+    var m = new T3.Mesh(new T3.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), material);
+    m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return m;
+  }
+  function cylX(x0, x1, y, z, r, material) {
+    var g = new T3.CylinderGeometry(r, r, x1 - x0, 40); g.rotateZ(Math.PI / 2);
+    var m = new T3.Mesh(g, material); m.position.set((x0 + x1) / 2, y, z); return m;
+  }
+  function addMech(group, obj, info) { obj.userData.info = info; group.add(obj); (group === mech ? pickMech : []).push(obj); info.obj = obj; mechInfo.push(info); }
+  (function () {
+    var m = D.mech, c = m.camera, cam = new T3.Group();
+    cam.add(boxAt(c.x0, c.x1, c.y0, c.y1, c.z0, c.z1, mat(0x24262b, { rough: 0.6 })));
+    cam.add(cylX(c.barrel.x0, c.barrel.x1, c.barrel.y, c.barrel.z, c.barrel.r, mat(0x15171a, { rough: 0.5 })));
+    cam.add(cylX(c.barrel.x1, c.barrel.x1 + 0.02, c.barrel.y, c.barrel.z, c.barrel.r * 0.45, mat(0x2a4a7a, { rough: 0.15, metal: 0.4 })));
+    addMech(mech, cam, { title: 'Camera module', ref: 'Seeed OV3660', anchor: [(c.x0 + c.barrel.x1) / 2, c.y1, (c.z0 + c.z1) / 2],
+      rows: [['Size', '8 × 8 mm face, 5.3 mm deep'], ['Lens barrel', 'Ø6.2 × 2.7 mm'], ['Source', "Seeed's module drawing"]],
+      note: 'Position in the shell is a proposal from the fit study.' });
+    var k = m.cable, buf = { p: [], i: [] };
+    k.path.forEach(function (pt) { buf.p.push(pt[0], pt[1], k.z0, pt[0], pt[1], k.z1); });
+    for (var i = 0; i + 1 < k.path.length; i++) { var a = 2 * i; buf.i.push(a, a + 1, a + 3, a, a + 3, a + 2); }
+    addMech(mech, bufMesh(buf, mat(0xd98a2b, { rough: 0.5 })), { title: 'Camera cable', ref: '24-way flat cable', anchor: null,
+      rows: [['Width', '6.5 mm (12.5 mm at the connector end)'], ['Free length', '9.2 mm'], ['Bends', 'three, 1.0 mm radius']],
+      note: 'Runs from the camera into the camera connector J1. The bend has not been tried on a real cable.' });
+    var b = m.battery;
+    addMech(mech, boxAt(b.x0, b.x1, b.y0, b.y1, b.z0, b.z1, mat(0x4f6fb8, { rough: 0.45, metal: 0.2 })), { title: 'Battery', ref: 'Li-Po cell',
+      anchor: [(b.x0 + b.x1) / 2, b.y0, (b.z0 + b.z1) / 2], below: true,
+      rows: [['Size', (b.x1 - b.x0) + ' × ' + (b.z1 - b.z0) + ' × ' + (b.y1 - b.y0).toFixed(0) + ' mm'], ['Sits', 'under the back of the board']],
+      note: 'Proposed position; the cell itself is the owner\u2019s choice.' });
+    var s = m.speaker;
+    addMech(mech, cylX(s.x0, s.x1, s.y, s.z, s.r, mat(0x8d9199, { rough: 0.4, metal: 0.5 })), { title: 'Speaker', ref: 'Ø8 × 2.5 mm',
+      anchor: [(s.x0 + s.x1) / 2, s.y + s.r, s.z], rows: [['Size', 'Ø' + (2 * s.r) + ' × ' + (s.x1 - s.x0).toFixed(1) + ' mm'], ['Sits', 'at the end nearest the ear']],
+      note: 'A proposed part, not a chosen one.' });
+    var sm = mat(0xbcd0e2, { opacity: 0.2, rough: 0.4 });
+    var ring = shapeOf(m.shell_out); ring.holes.push(new T3.Path(m.shell_in.map(function (p) { return new T3.Vector2(p[0], p[1]); })));
+    shell.add(new T3.Mesh(slab(ring, m.lid_y, m.lid_y - m.floor_y), sm));
+    shell.add(new T3.Mesh(slab(shapeOf(m.shell_out), m.floor_y, m.floor_t), sm));
+    shell.add(cylX(m.hole.x0, m.hole.x1, m.hole.y, m.hole.z, m.hole.r, mat(0x0c0f13, { rough: 0.9 })));
+    shell.children.forEach(function (o) { o.renderOrder = 5; });
+  })();
+
+  // ---------- name tags ----------
+  var tags = [], labels = $('labels');
+  function tag(text, pos, side, cls) {
+    var el = document.createElement('div'); el.className = 'tag' + (cls ? ' ' + cls : ''); el.textContent = text; labels.appendChild(el);
+    var t = { el: el, pos: new T3.Vector3(pos[0], pos[1], pos[2]), side: side, w: 0 }; tags.push(t); return t;
+  }
+  // battery and speaker pads sit side by side: one tag per pair
+  var PAIRS = { 'BAT+': ['BAT-', 'Battery pads'], 'SPK+': ['SPK-', 'Speaker pads'], 'CHG+': ['CHG-', 'Charge pads'] };
+  D.parts.slice().sort(function (a, b) { return (b.box[2] - b.box[0]) * (b.box[3] - b.box[1]) * (b.h ? 1 : 0.05) - (a.box[2] - a.box[0]) * (a.box[3] - a.box[1]) * (a.h ? 1 : 0.05); }).forEach(function (p) {
+    if (!p.name || /-$/.test(p.ref)) return;
+    var bx = p.box.slice(), text = p.name;
+    if (PAIRS[p.ref]) { var o = byRef[PAIRS[p.ref][0]].box; bx = [Math.min(bx[0], o[0]), Math.min(bx[1], o[1]), Math.max(bx[2], o[2]), Math.max(bx[3], o[3])]; text = PAIRS[p.ref][1]; }
+    var front = p.side === 'F';
+    var t = tag(text, [(bx[0] + bx[2]) / 2, front ? T + p.h : -p.h, (bx[1] + bx[3]) / 2], p.side);
+    t.tail = p.tail; t.small = !p.h;
+  });
+  mechInfo.forEach(function (info) { if (info.anchor) tag(info.title, info.anchor, info.below ? 'mechB' : 'mech', 'mech'); });
+
+  // ---------- camera control ----------
+  var view = { theta: -0.55, phi: 0.95, r: 80, target: new T3.Vector3(8.4, T / 2, 10.5) };
+  var anim = null, dirty = true;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function fitRadius() {
+    var t = Math.tan(camera.fov * Math.PI / 360), halfW = mech.visible ? 20.5 : 22, halfH = 13;
+    return Math.max(halfH / t, halfW / (t * camera.aspect)) * 1.12;
+  }
+  function centre() { return mech.visible ? new T3.Vector3(20.5, -0.5, 10.5) : new T3.Vector3(8.4, T / 2, 10.5); }
+  function place() {
+    view.phi = Math.min(Math.PI - 0.0015, Math.max(0.0015, view.phi));
+    view.r = Math.min(260, Math.max(6, view.r));
+    var s = Math.sin(view.phi);
+    camera.position.set(view.target.x + view.r * s * Math.sin(view.theta), view.target.y + view.r * Math.cos(view.phi), view.target.z + view.r * s * Math.cos(view.theta));
+    camera.lookAt(view.target); dirty = true;
+  }
+  function go(to, ms) {
+    if (reduce || !ms) { for (var k in to) { if (k === 'target') view.target.copy(to.target); else view[k] = to[k]; } anim = null; place(); return; }
+    var d = to.theta == null ? 0 : to.theta - view.theta; d = Math.atan2(Math.sin(d), Math.cos(d));   // shortest way round
+    anim = { t0: performance.now(), ms: ms, from: { theta: view.theta, phi: view.phi, r: view.r, target: view.target.clone() },
+      to: { theta: view.theta + d, phi: to.phi == null ? view.phi : to.phi, r: to.r == null ? view.r : to.r, target: (to.target || view.target).clone() } };
+    dirty = true;
+  }
+  function resize() {
+    var w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true;
+  }
+  resize(); view.r = fitRadius(); place();
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage); else window.addEventListener('resize', resize);
+
+  var ptrs = {}, nPtr = 0, down = null, pinch = null;
+  function pan(dx, dy) {
+    var k = 2 * view.r * Math.tan(camera.fov * Math.PI / 360) / stage.clientHeight;
+    var right = new T3.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new T3.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    view.target.addScaledVector(right, -dx * k).addScaledVector(up, dy * k);
+  }
+  canvas.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  canvas.addEventListener('pointerdown', function (e) {
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY }; nPtr = Object.keys(ptrs).length; anim = null;
+    if (nPtr === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false, pan: e.button === 2 || e.button === 1 || e.shiftKey };
+    else { down = null; pinch = null; }
+  });
+  canvas.addEventListener('pointermove', function (e) {
+    var p = ptrs[e.pointerId];
+    if (!p) { if (e.pointerType === 'mouse') canvas.classList.toggle('over', !!pick(e.clientX, e.clientY)); return; }
+    var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (nPtr === 1 && down) {
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) down.moved = true;
+      if (down.pan) pan(dx, dy); else { view.theta -= dx * 0.008; view.phi -= dy * 0.008; }
+      place();
+    } else if (nPtr === 2) {
+      var ids = Object.keys(ptrs), a = ptrs[ids[0]], b = ptrs[ids[1]];
+      var dist = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      if (pinch) { if (dist > 1) view.r *= pinch.dist / dist; pan(mx - pinch.mx, my - pinch.my); place(); }
+      pinch = { dist: dist, mx: mx, my: my };
+    }
+  });
+  function up(e) {
+    if (!ptrs[e.pointerId]) return;
+    delete ptrs[e.pointerId]; nPtr = Object.keys(ptrs).length; pinch = null;
+    if (down && !down.moved && e.type === 'pointerup' && performance.now() - down.t < 600) select(pick(e.clientX, e.clientY));
+    down = null;
+  }
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', function (e) { e.preventDefault(); anim = null; view.r *= Math.exp(e.deltaY * (e.deltaMode ? 0.03 : 0.0012)); place(); }, { passive: false });
+  canvas.addEventListener('keydown', function (e) {
+    var k = e.key, used = true;
+    if (k === 'ArrowLeft') view.theta -= 0.1; else if (k === 'ArrowRight') view.theta += 0.1;
+    else if (k === 'ArrowUp') view.phi -= 0.1; else if (k === 'ArrowDown') view.phi += 0.1;
+    else if (k === '+' || k === '=') view.r *= 0.9; else if (k === '-') view.r *= 1.1; else used = false;
+    if (used) { e.preventDefault(); anim = null; place(); }
+  });
+
+  // ---------- picking and the info card ----------
+  var ray = new T3.Raycaster(), selected = null, selBox = null;
+  function pick(cx, cy) {
+    var r = canvas.getBoundingClientRect();
+    ray.setFromCamera({ x: (cx - r.left) / r.width * 2 - 1, y: -(cy - r.top) / r.height * 2 + 1 }, camera);
+    var list = [].concat(partsGroup.visible ? pickBodies : [], pickPads, mech.visible ? pickMech : []).filter(function (o) { return o.visible; });
+    var hits = ray.intersectObjects(list, true);
+    for (var i = 0; i < hits.length; i++) {
+      for (var o = hits[i].object; o; o = o.parent) { if (o.userData.ref) return byRef[o.userData.ref]; if (o.userData.info) return o.userData.info; }
+    }
+    return null;
+  }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function f2(v) { return (Math.round(v * 100) / 100).toString(); }
+  function rowsOf(p) {
+    if (p.rows) return p.rows;
+    var w = p.box[2] - p.box[0], l = p.box[3] - p.box[1], rows = [];
+    if (p.value && p.value !== 'pad') rows.push(['Part', p.value]);
+    if (p.job && p.job !== p.value && p.job !== p.title) rows.push([/ to /.test(p.job) ? 'Connects' : 'Job', p.job]);
+    if (p.pkg) rows.push(['Package', p.pkg]);
+    rows.push(['Side', p.side === 'F' ? 'Front (faces the lid)' : 'Back (faces the battery)']);
+    rows.push(['Size', f2(w) + ' × ' + f2(l) + (p.h ? ' × ' + f2(p.h) + ' mm high' : ' mm')]);
+    rows.push(['Centre', 'x ' + f2(p.x) + ', y ' + f2(p.y) + ' mm']);
+    if (p.npads) rows.push(['Pads', String(p.npads)]);
+    if (p.src) rows.push(['Shape', p.src]);
+    return rows;
+  }
+  function select(p, focus) {
+    selected = p; if (selBox) { scene.remove(selBox); selBox.geometry.dispose(); selBox = null; }
+    var card = $('card');
+    Array.prototype.forEach.call(document.querySelectorAll('#rows button.sel'), function (b) { b.classList.remove('sel'); });
+    if (!p) { card.innerHTML = '<p id="hint">Tap a part to see what it is. Two fingers (or right-drag) move the board.</p>'; dirty = true; return; }
+    var box = new T3.Box3();
+    if (p.obj) box.setFromObject(p.obj);
+    else {
+      var front = p.side === 'F', h = Math.max(p.h, 0.05);
+      box.set(new T3.Vector3(p.box[0], front ? T : -h, p.box[1]), new T3.Vector3(p.box[2], front ? T + h : 0, p.box[3]));
+    }
+    box.expandByScalar(0.06);
+    var sz = box.getSize(new T3.Vector3()), ctr = box.getCenter(new T3.Vector3());
+    selBox = new T3.LineSegments(new T3.EdgesGeometry(new T3.BoxGeometry(sz.x, sz.y, sz.z)), new T3.LineBasicMaterial({ color: 0xffd36b, depthTest: false }));
+    selBox.position.copy(ctr); selBox.renderOrder = 10; scene.add(selBox);
+    var html = '<button type="button" class="x" id="cardX" aria-label="Clear selection">✕</button><h2>' + esc(p.title) + '</h2><div class="ref">' + esc(p.ref) + '</div><dl>';
+    rowsOf(p).forEach(function (r) { html += '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; });
+    html += '</dl>' + (p.note ? '<p class="note">' + esc(p.note) + '</p>' : '');
+    card.innerHTML = html; $('cardX').onclick = function () { select(null); };
+    if (p.rowEl) p.rowEl.classList.add('sel');
+    if (focus) {
+      if (!p.obj && p.h && !partsGroup.visible) toggle('tParts', true);
+      var back = !p.obj && p.side === 'B';
+      if (p.tail && state.tMech) toggle('tMech', false);
+      go({ target: ctr, theta: back ? Math.PI - 0.5 : -0.5, phi: back ? Math.PI - 0.8 : 0.8, r: Math.min(view.r, Math.max(36, 9 * Math.max(sz.x, sz.z))) }, 450);
+    }
+    dirty = true;
+  }
+
+  // ---------- parts list ----------
+  (function () {
+    var rows = $('rows'), main = [], rest = [], pads = [];
+    D.parts.forEach(function (p) { (p.h === 0 ? pads : p.name ? main : rest).push(p); });
+    var nat = function (a, b) { return a.ref.localeCompare(b.ref, undefined, { numeric: true }); };
+    [['Main parts', main], ['Small parts', rest.sort(nat)], ['Pads and test points', pads.sort(nat)]].forEach(function (g) {
+      var h = document.createElement('h3'); h.textContent = g[0] + ' (' + g[1].length + ')'; rows.appendChild(h);
+      g[1].forEach(function (p) {
+        var b = document.createElement('button'); b.type = 'button';
+        b.innerHTML = '<span class="r">' + esc(p.ref) + '</span><span>' + esc(p.title) + '<span class="v">' + esc(p.value === 'pad' ? p.job : p.value) + '</span></span><span class="s">' + (p.side === 'F' ? 'front' : 'back') + '</span>';
+        b.dataset.find = (p.ref + ' ' + p.title + ' ' + p.value + ' ' + p.job).toLowerCase();
+        b.onclick = function () { select(p, true); if (window.innerWidth < 700) toggle('tList', false); };
+        p.rowEl = b; rows.appendChild(b);
+      });
+    });
+    $('q').addEventListener('input', function () {
+      var q = this.value.trim().toLowerCase();
+      Array.prototype.forEach.call(rows.querySelectorAll('button'), function (b) { b.style.display = !q || b.dataset.find.indexOf(q) >= 0 ? '' : 'none'; });
+    });
+    window.addEventListener('claude:export', function (e) {
+      e.detail.setRows('#rows', D.parts.map(function (p) {
+        return { Ref: p.ref, Name: p.title, Part: p.value, Side: p.side === 'F' ? 'front' : 'back', 'x mm': p.x, 'y mm': p.y, 'Height mm': p.h };
+      }));
+    });
+  })();
+
+  // ---------- switches ----------
+  var state = { tNames: true, tParts: true, tCopper: false, tXray: false, tMech: false, tShell: false, tList: false };
+  function apply() {
+    partsGroup.visible = state.tParts;
+    mech.visible = state.tMech; shell.visible = state.tShell;
+    var x = state.tXray, c = state.tCopper;
+    M.body.transparent = x; M.body.opacity = x ? 0.16 : 1; M.body.depthWrite = !x; M.body.needsUpdate = true;
+    pours.visible = !x; innerTracks.visible = x;
+    M.body.color.set(c ? 0x8d8257 : 0x0f4f33); M.pour.color.set(c ? 0xb5743a : 0x16633f);
+    M.track.color.set(c ? 0xe39a55 : 0x218a56); M.via.color.set(c ? 0xe39a55 : 0x218a56);
+    var planes = state.tMech ? tailPlane : null;
+    for (var k2 in M) { M[k2].clippingPlanes = planes; M[k2].needsUpdate = true; }
+    cap.visible = state.tMech; $('note').hidden = !state.tMech;
+    D.parts.forEach(function (p) { if (p.tail) { p.group.visible = !state.tMech; p.padGroup.visible = !state.tMech; } });
+    if (state.tMech && selected && selected.tail) select(null);
+    labels.style.display = state.tNames ? '' : 'none';
+    $('list').classList.toggle('open', state.tList);
+    for (var k in state) $(k).setAttribute('aria-pressed', String(state[k]));
+    dirty = true;
+  }
+  function toggle(id, v) {
+    state[id] = v == null ? !state[id] : v;
+    if (id === 'tShell' && state.tShell) state.tMech = true;
+    if (id === 'tMech' && !state.tMech) state.tShell = false;
+    apply();
+    if (id === 'tMech' || id === 'tShell') go({ target: centre(), r: fitRadius() }, 400);
+  }
+  Object.keys(state).forEach(function (id) { $(id).addEventListener('click', function () { toggle(id); }); });
+  $('listClose').addEventListener('click', function () { toggle('tList', false); });
+  $('vFront').addEventListener('click', function () { go({ theta: 0, phi: 0.0015, r: fitRadius(), target: centre() }, 500); });
+  $('vBack').addEventListener('click', function () { go({ theta: Math.PI, phi: Math.PI - 0.0015, r: fitRadius(), target: centre() }, 500); });
+  $('vAngle').addEventListener('click', function () { go({ theta: -0.55, phi: 0.95, r: fitRadius(), target: centre() }, 500); });
+  apply();
+
+  // ---------- drawing ----------
+  var v3 = new T3.Vector3();
+  function drawTags() {
+    var w = stage.clientWidth, h = stage.clientHeight, above = camera.position.y > T + 0.3, below = camera.position.y < -0.3;
+    var device = mech.visible, placed = [], pxPerMm = h / (2 * view.r * Math.tan(camera.fov * Math.PI / 360));
+    tags.forEach(function (t) {
+      var on = t.side === 'F' ? above && partsGroup.visible : t.side === 'B' ? below && partsGroup.visible : t.side === 'mech' ? device && above : device && below;
+      if (t.tail && device || t.small && pxPerMm < 12) on = false;
+      if (on) { v3.copy(t.pos).project(camera); on = v3.z < 1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05; }
+      if (on) {
+        if (!t.w) { t.el.style.display = ''; t.w = t.el.offsetWidth; }
+        var x = (v3.x + 1) / 2 * w, y = (1 - v3.y) / 2 * h - 9, r = [x - t.w / 2, y - 20, x + t.w / 2, y];
+        for (var i = 0; i < placed.length; i++) { var q = placed[i]; if (r[0] < q[2] && r[2] > q[0] && r[1] < q[3] && r[3] > q[1]) { on = false; break; } }
+        if (on) { placed.push(r); t.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + (y + 9).toFixed(1) + 'px) translate(-50%, calc(-100% - 9px))'; }
+      }
+      t.el.style.display = on ? '' : 'none';
+    });
+  }
+  function frame(now) {
+    if (anim) {
+      var k = Math.min(1, (now - anim.t0) / anim.ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      view.theta = anim.from.theta + (anim.to.theta - anim.from.theta) * e; view.phi = anim.from.phi + (anim.to.phi - anim.from.phi) * e;
+      view.r = anim.from.r + (anim.to.r - anim.from.r) * e; view.target.lerpVectors(anim.from.target, anim.to.target, e);
+      if (k >= 1) anim = null; place();
+    }
+    if (dirty) { dirty = false; renderer.render(scene, camera); if (state.tNames) drawTags(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  window.__totem = { view: view, place: place, select: select, byRef: byRef, toggle: toggle, go: go };   // for checking the page
+})();
+</script>
+</body>
+</html>
