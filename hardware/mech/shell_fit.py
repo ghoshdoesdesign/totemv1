@@ -12,15 +12,15 @@ from shapely.geometry import Polygon, Point, box
 from shapely import affinity
 
 FIT = {
-    'stretch': 2.773,        # straight length added at X = 24.4 (outside length 34.927 -> 37.7)
+    'stretch': 3.473,        # straight length added at X = 24.4 (outside length 34.927 -> 38.4)
     'stretch_at': 24.4,
-    'cavity_depth': 9.7,     # lid inside face to floor (stack in build_fit.py)
+    'cavity_depth': 10.6,    # lid inside face to floor (stack in build_fit.py)
     'board_gap': 0.40,       # board edge to shell wall
     'cam_axis_z': 10.2,      # camera hole centre across the width (was 6.663)
     'cam_seat': 0.5,         # flat lens seat stands this far in from the straight end wall
     'cam_body': (8.0, 8.0, 5.3),   # Seeed OV3660 drawing: face 8 x 8, depth 5.3 (lens tip to back)
     'cam_clear': 0.2,
-    'cable_run': 2.8,        # camera back to J1's opening: room for the cable's S-bend (bends of 0.75 mm radius)
+    'cable_run': 3.5,        # camera back to J1's opening: room for the cable's bends of 1.0 mm radius (owner's choice)
     'cable_tab_w': 12.5, 'cable_neck_w': 6.5,
     'speaker': (8.0, 2.5),   # diameter, thickness (proposed part)
     'speaker_gap': 0.4,
@@ -83,6 +83,17 @@ def plan():
                 spk=spk, x_min=x_min, keep=keep)
 
 
+def frozen_board_fits():
+    """Does the board as laid out (board_outline.json) still fit this shell, with J1 where the shell expects it?"""
+    o = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'board_outline.json')))
+    p = plan(); board = Polygon([(x, WIDTH - y) for x, y in o['main']])
+    gap = min(Point(q).distance(p['cav'].exterior) for q in board.exterior.coords)
+    dx = o['j1_open_x'] - p['x_open']
+    ok = p['cav'].contains(board) and gap >= FIT['board_gap'] - 0.05 and abs(dx) < 0.01
+    return ok, (f"board as laid out: {board.area:.1f} mm2, nearest wall {gap:.2f} mm (wanted {FIT['board_gap']}); "
+                f"J1 opening {dx:+.3f} mm from where the shell expects it")
+
+
 if __name__ == '__main__':
     p = plan(); f = FIT
     print(f"cavity at rim: {p['cav'].bounds}, area {p['cav'].area:.1f} mm2 (body_v2 says 475.76 before lengthening: {cavity(0).area:.1f})")
@@ -110,6 +121,11 @@ def outline():
 
 
 if __name__ == '__main__':
-    o = outline()
-    json.dump(o, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'board_outline.json'), 'w'), indent=1)
-    print(f"board outline: {len(o['main'])} corners, {o['area']} mm2; speaker-end edge y {o['left_edge_y']}; tail {o['tail']}")
+    import sys
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'board_outline.json')
+    if '--write-outline' in sys.argv:          # only for a new board: the routed board is built on this file
+        o = outline(); json.dump(o, open(path, 'w'), indent=1)
+        print(f"board outline WRITTEN: {len(o['main'])} corners, {o['area']} mm2; speaker-end edge y {o['left_edge_y']}; tail {o['tail']}")
+    else:
+        ok, txt = frozen_board_fits(); print(('ok   ' if ok else 'FAIL ') + txt)
+        sys.exit(0 if ok else 1)

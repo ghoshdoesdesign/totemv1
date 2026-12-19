@@ -88,9 +88,9 @@ At the camera connector (a connector, not a chip): C19->J1.11 0.20; C23->J1.10 1
    rating was not checked against the amplifier's peak current.
 6. C15's ground pad has a solid connection to the pour (`kicad/fix_thermals.py`); the pour had left it one spoke.
 7. The routing came from an autorouter plus scripts and has had no human designer's review. 11 dangling-via warnings remain.
-8. The shell sizes the outline depends on are proposals (`mech/README.md`): length 37.7 mm, inside depth 9.7 mm,
-   camera hole position, and a camera cable bend of 0.76 mm radius. That radius is set by the cable's length; it is below
-   the usual rule for a two-layer cable. A larger radius needs a deeper, longer shell, not a different board (`mech/README.md`).
+8. The shell sizes the outline depends on are proposals (`mech/README.md`): length 38.4 mm, inside depth 10.6 mm,
+   camera hole position, and a camera cable bend of 1.0 mm radius (the owner's choice on 2026-12-19; Seeed gives no
+   limit, so it is still to be tried with a real cable). The board as laid out fits that shell.
 9. Still proposed: MAX98357A pad size, JLCPCB stock on the day (`jlc_parts.json`).
 10. Not checked: each part's rotation in JLCPCB's placement preview; the C&K KMR231GLFS button
     and the LP5907QMFX-2.8Q1 regulator against their datasheets (the files would not download here).

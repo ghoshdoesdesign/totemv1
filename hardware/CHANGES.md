@@ -137,3 +137,6 @@ shows the earlier board and shell; `mech/` replaces it.
 - Camera cable bend: the radius follows from the cable length and is 0.76 mm with the shell as drawn; guides give
   6 times the thickness for a one-layer cable and 10 to 12 times for a two-layer cable. Options of 1.0 and 1.2 mm
   radius (deeper, longer shell; same board) are in `mech/README.md`. No change to the board.
+- Owner chose the 1.0 mm bend radius (2026-12-19). Shell proposal is now 38.4 mm outside length and 10.6 mm inside
+  depth, with the board 4.0 mm below the lid. The board is unchanged: `mech/shell_fit.py` no longer rewrites
+  `board_outline.json` unless asked, and checks that the laid-out board fits (0.40 mm to the nearest wall).

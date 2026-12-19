@@ -15,18 +15,19 @@ import shell_fit as sf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, 'out'); os.makedirs(OUT, exist_ok=True)
-f = sf.FIT; p = sf.plan(); o = sf.outline()
+f = sf.FIT; p = sf.plan()
+o = json.load(open(os.path.join(HERE, 'board_outline.json')))     # the board as laid out, not recomputed
 DEPTH = f['cavity_depth']
 STACK = {                      # depths below the lid's inside face, mm
     'lid_gap': 0.3,
     'j1_height': 2.09,         # KiCad model of FH12-24S; FH12A taken as the same (not checked on Hirose's drawing)
     'ufl_mated': 2.5,          # PROPOSED: U.FL receptacle with its plug on
     'slot_above_board': 1.0,   # PROPOSED: height of the cable slot above the board face
-    'board_front': 3.1,        # board's front face (J1, U1 side)
+    'board_front': 4.0,        # board's front face (J1, U1 side)
     'board_t': 0.8,
     'back_parts': 1.45,        # tallest back part: SOT-23-5 body, maximum
     'bat_gap': 0.2,
-    'bend_r': 0.75,            # PROPOSED: inside radius of the camera cable's three bends
+    'bend_r': 1.0,             # owner's choice 2026-12-19: radius of the camera cable's three bends
     'cable_free': 9.2, 'cable_tab_out': 0.5, 'cable_slack': 0.25,   # Seeed drawing: 21.2 - 8 - 4 = 9.2 mm of bare cable
 }
 s = STACK
@@ -69,6 +70,7 @@ def report():
     chk('battery above the floor', bat1 <= DEPTH - 0.1, f'{DEPTH - bat1:.2f} mm under the battery')
     chk('J1 under the lid', s['board_front'] - s['j1_height'] >= s['lid_gap'], f'{s["board_front"] - s["j1_height"]:.2f} mm')
     chk('antenna plug under the lid', s['board_front'] - s['ufl_mated'] >= s['lid_gap'], f'{s["board_front"] - s["ufl_mated"]:.2f} mm')
+    fits, txt = sf.frozen_board_fits(); chk('board fits this shell', fits, txt)
     cav = p['cav']
     bat = sbox(BAT['x0'], BAT['z0'], BAT['x1'], BAT['z1'])
     chk('battery inside the outline', cav.buffer(-0.3).contains(bat), f'x {BAT["x0"]}..{BAT["x1"]}, Z {BAT["z0"]}..{BAT["z1"]}')
