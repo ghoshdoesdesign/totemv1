@@ -28,7 +28,18 @@ The acceptances given on 2026-12-18 were for the 30 x 11 mm board and do not car
 - Ordered part: Hirose FH12A-24S-0.5SH(55), **top contact** (JLCPCB C506794). The earlier bottom-contact
   FH12-24S-0.5SH would have mirrored all 24 pins against the Seeed OV3660 cable (contacts on the side away
   from the lens, pin 1 on the right with the contacts facing you and the camera up).
-- Footprint: KiCad's FH12-24S land pattern, taken as identical for FH12A. **Not checked against Hirose's drawing.**
+- Footprint: KiCad's FH12-24S land pattern. Cross-checked on 2026-12-19 against LCSC/EasyEDA's footprint for
+  the exact part C506794 (FH12A-24S-0.5SH(55)):
+
+  | | KiCad footprint on the board | LCSC footprint for FH12A (C506794) |
+  |---|---|---|
+  | Contact pads | 24 pads 0.30 x 1.30 mm, 0.5 mm pitch, pad 1 at -5.75 mm | 24 pads 0.30 x 1.30 mm, 0.5 mm pitch, pad 1 at -5.75 mm |
+  | Mounting pads | 1.8 x 2.2 mm at +/-7.65 mm, centre 3.25 mm from the contact row | 2.0 x 1.5 mm at +/-7.80 mm, centre 3.28 mm from the contact row |
+  | Pin 1 end, cable entry side | same | same |
+
+  The contact pads are identical. The board's mounting pads cover LCSC's in the cable direction and overlap them
+  by 1.75 mm of their 2.0 mm width. LCSC's footprint for the bottom-contact part (C202112) has the same layout.
+  This is a second source, **not Hirose's own drawing**, which is still to be read.
 - Nine camera lines (Y2-Y8, PCLK, XCLK) run straight from U1 to J1 on layer 1, 1.9 to 2.1 mm, no vias.
 
 ## Antenna geometry (U1 pin 1 -> R3 -> J2)
@@ -72,7 +83,8 @@ At the camera connector (a connector, not a chip): C19->J1.11 0.20; C23->J1.10 1
 6. C15's ground pad has a solid connection to the pour (`kicad/fix_thermals.py`); the pour had left it one spoke.
 7. The routing came from an autorouter plus scripts and has had no human designer's review. 11 dangling-via warnings remain.
 8. The shell sizes the outline depends on are proposals (`mech/README.md`): length 37.7 mm, inside depth 9.7 mm,
-   camera hole position, and a camera cable bend of 0.75 mm radius that has not been tried with a real cable.
+   camera hole position, and a camera cable bend of 0.76 mm radius. That radius is set by the cable's length; it is below
+   the usual rule for a two-layer cable. A larger radius needs a deeper, longer shell, not a different board (`mech/README.md`).
 9. Still proposed: MAX98357A pad size, J1 land pattern for FH12A, JLCPCB stock on the day (`jlc_parts.json`).
 10. Not checked: each part's rotation in JLCPCB's placement preview; the C&K KMR231GLFS button, the
     LP5907QMFX-2.8Q1 regulator and the FH12A connector against their datasheets (the files would not download here).

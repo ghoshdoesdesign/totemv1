@@ -45,9 +45,31 @@ straight wall and at the camera end, or the battery and the camera do not reach 
 
 ## Not proven
 
-- **Cable bend.** The camera cable makes three quarter-bends of 0.75 mm inside radius in a 2.8 mm gap. Seeed's
-  drawing gives no minimum bend radius. Check with the real cable before the shell is fixed.
+- **Cable bend.** See "Camera cable bend" below: 0.76 mm radius at this depth, below the usual rule for a two-layer cable.
 - **J1 slot height** above the board is taken as 1.0 mm and J1's body from KiCad's model of FH12-24S; the
-  ordered part is FH12A-24S-0.5SH(55) (top contact) and Hirose's drawing was not read.
+  ordered part is FH12A-24S-0.5SH(55) (top contact). Its pads were cross-checked against LCSC's footprint for that part (`../REVIEW_SHEET.md`); Hirose's own drawing was not read, so the slot height is still an assumption.
 - **Speaker, antenna plug height, battery position** are proposed, not chosen parts.
 - The 3-D model is boxes and cylinders for a clash check; it found no clashes.
+
+## Camera cable bend
+
+The cable leaves the camera's floor-side edge, turns back up and enters J1: three quarter-bends. The bend
+radius is not a free choice. The bare cable is 9.2 mm long (Seeed drawing: 21.2 overall, less the 8 mm camera
+and the 4 mm stiffened end), and it has to cover the 6.1 mm height from the camera's lower edge up to J1's slot.
+What is left over sets the radius:
+
+    radius = (9.45 - 0.5 - height from camera edge to J1 slot) / 3.71        (0.25 mm slack, 0.5 mm of stiffened end outside J1)
+
+Seeed's drawing gives no bend limit and no cable thickness (only 0.30 mm for cable plus stiffener at the end).
+Rules of thumb for a bend made once at assembly, from flex-circuit guides: 6 times the cable thickness for a
+one-layer cable, 10 to 12 times for a two-layer cable. For a cable about 0.1 mm thick that is 0.6 mm or 1.0 to 1.2 mm.
+
+| Bend radius | Inside depth | Outside length | Camera to J1 gap | Against the rule of thumb |
+|---|---|---|---|---|
+| 0.76 mm (as drawn) | 9.7 mm | 37.7 mm | 2.8 mm | meets the one-layer figure, below the two-layer figure |
+| 1.0 mm | 10.6 mm | 38.4 mm | 3.5 mm | meets the lower two-layer figure |
+| 1.2 mm | 11.4 mm | 39.0 mm | 4.1 mm | meets the upper two-layer figure |
+
+A larger radius needs J1's slot deeper in the shell (the board and battery move towards the floor together) and a
+longer gap behind the camera. **The board itself is the same in all three rows**: this is a shell decision and does
+not hold up the board. The owner has not chosen a row; the fit study is drawn for the first.

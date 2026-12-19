@@ -24,7 +24,7 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
   extended-library parts). Check stock again on the day. Lines without a number: none.
   - 1uF: C5209398 second choice C181054 Murata GRM033R61A105ME15D
   - LED green 0402: C160479 emerald-green 0402 parts need 2.6-3.6 V, too high for a 3.3 V drive
-  - 24-pin 0.5 mm pitch FPC connector: C506794 Top contact (JLCPCB listing, read 2026-12-18). The bottom-contact FH12-24S-0.5SH (C202112) would mirror all 24 camera pins. Land pattern taken as the same as FH12-24S-0.5SH: not checked against Hirose's drawing.
+  - 24-pin 0.5 mm pitch FPC connector: C506794 Top contact (JLCPCB listing, read 2026-12-18). The bottom-contact FH12-24S-0.5SH (C202112) would mirror all 24 camera pins. Land pattern: KiCad's FH12-24S-0.5SH; contact pads match LCSC/EasyEDA's footprint for C506794 (checked 2026-12-19), mounting pads overlap. Not yet checked against Hirose's own drawing.
   - LP5907MFX-2.8/NOPB: C2861774 The plain LP5907MFX-2.8/NOPB (C186700) had 16 in stock against a minimum buy of 28 on 2026-12-18, so it cannot be ordered. Go back to C186700 if it is restocked.
 - R16 is not fitted (DNP).
 - Rotation: bottom-side rotations in the placement file follow JLCPCB's rule (180 minus KiCad's).

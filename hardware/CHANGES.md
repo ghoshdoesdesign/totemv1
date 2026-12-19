@@ -128,3 +128,11 @@ for the earlier board. Status: on hold until the owner decides.
 
 **Not done.** JLCPCB price not re-quoted for the new outline. The assembly concept in `assembly/` still
 shows the earlier board and shell; `mech/` replaces it.
+
+**2026-12-19, cross-checks asked for by the owner.**
+- J1 pad pattern: compared with LCSC/EasyEDA's footprint for C506794. Contact pads identical (0.30 x 1.30 mm,
+  0.5 mm pitch, same pin 1 end); mounting pads overlap. No change to the board. Hirose's datasheet still not read
+  (its host is blocked here). Table in `REVIEW_SHEET.md`.
+- Camera cable bend: the radius follows from the cable length and is 0.76 mm with the shell as drawn; guides give
+  6 times the thickness for a one-layer cable and 10 to 12 times for a two-layer cable. Options of 1.0 and 1.2 mm
+  radius (deeper, longer shell; same board) are in `mech/README.md`. No change to the board.
