@@ -75,7 +75,7 @@ file in this folder is the checked result. Rerunning `route_pcb.py` overwrites i
   via-in-pad process (filled and capped). Its price was not checked.
 - MAX98357A footprint uses a 1.23 mm exposed pad: confirm against the Maxim datasheet land pattern.
 - J1 is ordered as the top-contact Hirose FH12A-24S-0.5SH(55) (JLCPCB C506794); the footprint is KiCad's FH12-24S land
-  pattern, taken as the same and not checked against Hirose's drawing. Contact side to be confirmed with the real cable.
+  pattern, which matches Hirose's catalog drawing for both contact types (`../REVIEW_SHEET.md`). Contact side to be confirmed with the real cable.
 - LEDs: the netlist lists the anode as pin 1; KiCad's LED footprint has the anode on pad 2. `pads_for()` maps this.
 - Antenna track width 0.15 mm: JLCPCB's calculator for 50 ohm on stack-up JLC04081H-3313 (`ROUTE` in `route_pcb.py`).
   `set_antenna.py` applies a new width to the finished board without re-routing it.

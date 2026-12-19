@@ -46,8 +46,8 @@ straight wall and at the camera end, or the battery and the camera do not reach 
 ## Not proven
 
 - **Cable bend.** See "Camera cable bend" below: 0.76 mm radius at this depth, below the usual rule for a two-layer cable.
-- **J1 slot height** above the board is taken as 1.0 mm and J1's body from KiCad's model of FH12-24S; the
-  ordered part is FH12A-24S-0.5SH(55) (top contact). Its pads were cross-checked against LCSC's footprint for that part (`../REVIEW_SHEET.md`); Hirose's own drawing was not read, so the slot height is still an assumption.
+- **J1 slot height** above the board is taken as 1.0 mm. Hirose's catalog gives the body (2.0 mm high, 6.2 mm deep plus
+  0.8 mm of leads) and the pad pattern, which the board matches, but does not dimension the slot height.
 - **Speaker, antenna plug height, battery position** are proposed, not chosen parts.
 - The 3-D model is boxes and cylinders for a clash check; it found no clashes.
 

@@ -28,18 +28,24 @@ The acceptances given on 2026-12-18 were for the 30 x 11 mm board and do not car
 - Ordered part: Hirose FH12A-24S-0.5SH(55), **top contact** (JLCPCB C506794). The earlier bottom-contact
   FH12-24S-0.5SH would have mirrored all 24 pins against the Seeed OV3660 cable (contacts on the side away
   from the lens, pin 1 on the right with the contacts facing you and the camera up).
-- Footprint: KiCad's FH12-24S land pattern. Cross-checked on 2026-12-19 against LCSC/EasyEDA's footprint for
-  the exact part C506794 (FH12A-24S-0.5SH(55)):
+- Footprint: KiCad's FH12-24S land pattern. **Checked on 2026-12-19 against Hirose's own drawing** (FH12 Series
+  Catalog, page 10, "Recommended FPC/FFC dimensions and Land/Metal Mask dimensions"; the copy LCSC lists for C506794).
+  Hirose gives one land drawing for both the bottom-contact and the top-contact 0.5 mm types:
 
-  | | KiCad footprint on the board | LCSC footprint for FH12A (C506794) |
-  |---|---|---|
-  | Contact pads | 24 pads 0.30 x 1.30 mm, 0.5 mm pitch, pad 1 at -5.75 mm | 24 pads 0.30 x 1.30 mm, 0.5 mm pitch, pad 1 at -5.75 mm |
-  | Mounting pads | 1.8 x 2.2 mm at +/-7.65 mm, centre 3.25 mm from the contact row | 2.0 x 1.5 mm at +/-7.80 mm, centre 3.28 mm from the contact row |
-  | Pin 1 end, cable entry side | same | same |
+  | | Hirose, 24 contacts | Board (KiCad footprint) | LCSC footprint for C506794 |
+  |---|---|---|---|
+  | Contact land | 0.30 +/-0.03 x 1.3 +/-0.1 mm, pitch 0.5 | 0.30 x 1.30 mm, pitch 0.5 | 0.30 x 1.30 mm, pitch 0.5 |
+  | First to last contact (A) | 11.5 mm | 11.5 mm | 11.5 mm |
+  | Mounting lands, outside to outside (B) | 17.1 mm | 17.1 mm | 17.6 mm |
+  | Mounting lands, inside to inside (C) | 13.5 mm | 13.5 mm | 13.6 mm |
+  | Mounting land length | 2.2 +/-0.1 mm | 2.2 mm | 1.5 mm |
+  | Gap, contact land to mounting land | 1.5 +/-0.1 mm | 1.5 mm | 1.6 mm |
 
-  The contact pads are identical. The board's mounting pads cover LCSC's in the cable direction and overlap them
-  by 1.75 mm of their 2.0 mm width. LCSC's footprint for the bottom-contact part (C202112) has the same layout.
-  This is a second source, **not Hirose's own drawing**, which is still to be read.
+  The board matches Hirose's drawing on every dimension. Pin 1 is at the same end (Hirose's polarizing mark).
+- The Seeed cable end matches Hirose's recommended cable: 0.30 mm thick (0.3 +/-0.05), 12.5 mm wide (12.5 +/-0.07),
+  stiffened for 4.0 mm (3.5 minimum).
+- Connector body from the same catalog (page 6): 2.0 mm high, 6.2 mm deep plus 0.8 mm of leads. The height of the
+  cable slot above the board is not dimensioned; the fit study takes 1.0 mm.
 - Nine camera lines (Y2-Y8, PCLK, XCLK) run straight from U1 to J1 on layer 1, 1.9 to 2.1 mm, no vias.
 
 ## Antenna geometry (U1 pin 1 -> R3 -> J2)
@@ -85,6 +91,6 @@ At the camera connector (a connector, not a chip): C19->J1.11 0.20; C23->J1.10 1
 8. The shell sizes the outline depends on are proposals (`mech/README.md`): length 37.7 mm, inside depth 9.7 mm,
    camera hole position, and a camera cable bend of 0.76 mm radius. That radius is set by the cable's length; it is below
    the usual rule for a two-layer cable. A larger radius needs a deeper, longer shell, not a different board (`mech/README.md`).
-9. Still proposed: MAX98357A pad size, J1 land pattern for FH12A, JLCPCB stock on the day (`jlc_parts.json`).
-10. Not checked: each part's rotation in JLCPCB's placement preview; the C&K KMR231GLFS button, the
-    LP5907QMFX-2.8Q1 regulator and the FH12A connector against their datasheets (the files would not download here).
+9. Still proposed: MAX98357A pad size, JLCPCB stock on the day (`jlc_parts.json`).
+10. Not checked: each part's rotation in JLCPCB's placement preview; the C&K KMR231GLFS button
+    and the LP5907QMFX-2.8Q1 regulator against their datasheets (the files would not download here).

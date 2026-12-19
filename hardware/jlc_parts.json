@@ -56,7 +56,7 @@
     "code": "C506794",
     "part": "Hirose FH12A-24S-0.5SH(55)",
     "stock": 2256,
-    "note": "Top contact (JLCPCB listing, read 2026-12-18). The bottom-contact FH12-24S-0.5SH (C202112) would mirror all 24 camera pins. Land pattern: KiCad's FH12-24S-0.5SH; contact pads match LCSC/EasyEDA's footprint for C506794 (checked 2026-12-19), mounting pads overlap. Not yet checked against Hirose's own drawing."
+    "note": "Top contact (JLCPCB listing, read 2026-12-18). The bottom-contact FH12-24S-0.5SH (C202112) would mirror all 24 camera pins. Land pattern: KiCad's FH12-24S-0.5SH. Checked 2026-12-19 against Hirose's FH12 catalog page 10: one land drawing for bottom- and top-contact types, and the footprint matches it (A 11.5, B 17.1, C 13.5 mm)."
   },
   "U.FL-R-SMT-1(80)": {
     "code": "C88374",

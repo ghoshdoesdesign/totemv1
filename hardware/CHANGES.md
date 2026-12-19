@@ -131,8 +131,9 @@ shows the earlier board and shell; `mech/` replaces it.
 
 **2026-12-19, cross-checks asked for by the owner.**
 - J1 pad pattern: compared with LCSC/EasyEDA's footprint for C506794. Contact pads identical (0.30 x 1.30 mm,
-  0.5 mm pitch, same pin 1 end); mounting pads overlap. No change to the board. Hirose's datasheet still not read
-  (its host is blocked here). Table in `REVIEW_SHEET.md`.
+  0.5 mm pitch, same pin 1 end); mounting pads overlap. Then read Hirose's FH12 catalog itself (page 10): one land
+  drawing serves the bottom-contact and top-contact types, and the board's footprint matches it on every dimension
+  (A 11.5, B 17.1, C 13.5 mm; lands 0.3 x 1.3; mounting lands 2.2 long; 1.5 gap). No change to the board. Table in `REVIEW_SHEET.md`.
 - Camera cable bend: the radius follows from the cable length and is 0.76 mm with the shell as drawn; guides give
   6 times the thickness for a one-layer cable and 10 to 12 times for a two-layer cable. Options of 1.0 and 1.2 mm
   radius (deeper, longer shell; same board) are in `mech/README.md`. No change to the board.
