@@ -39,7 +39,7 @@ The acceptances given on 2026-12-18 were for the 30 x 11 mm board and do not car
   | Mounting lands, outside to outside (B) | 17.1 mm | 17.1 mm | 17.6 mm |
   | Mounting lands, inside to inside (C) | 13.5 mm | 13.5 mm | 13.6 mm |
   | Mounting land length | 2.2 +/-0.1 mm | 2.2 mm | 1.5 mm |
-  | Gap, contact land to mounting land | 1.5 +/-0.1 mm | 1.5 mm | 1.6 mm |
+  | Gap, contact land to mounting land | 1.5 +/-0.1 mm | 1.5 mm | 1.9 mm |
 
   The board matches Hirose's drawing on every dimension. Pin 1 is at the same end (Hirose's polarizing mark).
 - The Seeed cable end matches Hirose's recommended cable: 0.30 mm thick (0.3 +/-0.05), 12.5 mm wide (12.5 +/-0.07),
