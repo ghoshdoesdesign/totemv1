@@ -209,5 +209,16 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
     print(f'BOM lines {len(groups)}, placed parts {len(placed)}')
 
 
+def package():
+    """Assembly drawing, then one zip with everything a factory asks for."""
+    import zipfile
+    subprocess.run([sys.executable, os.path.join(HERE, 'make_assembly_drawing.py')], check=True, capture_output=True)
+    names = ['totem_board_v1_bom_jlc.csv', 'totem_board_v1_cpl_jlc.csv', 'totem_board_v1_assembly_drawing.pdf',
+             'totem_board_v1_gerbers.zip', 'gerbers/totem_board_v1-PTH.drl', 'gerbers/totem_board_v1-NPTH.drl',
+             'ASSEMBLY_NOTES.md', 'STATUS.txt']
+    with zipfile.ZipFile(os.path.join(OUT, 'totem_board_v1_factory_package.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
+        for n in names: z.write(os.path.join(OUT, n), os.path.basename(n))
+
+
 if __name__ == '__main__':
-    main()
+    main(); package()
