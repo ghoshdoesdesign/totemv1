@@ -1,94 +1,89 @@
 ** Drc report for totem_board_v1.kicad_pcb **
-** Created on 2026-12-18T20:38:49+0000 **
+** Created on 2026-12-19T00:31:40+0000 **
 ** Report includes: Errors, Warnings, Exclusions **
 
-** Found 29 DRC violations **
-[copper_sliver]: Copper sliver (F.Cu)
-    Local override; warning
+** Found 27 DRC violations **
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(3.0000 mm, 9.2500 mm): Footprint SW3
+    @(7.0000 mm, 2.6000 mm): Footprint SPK+
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(33.3000 mm, 2.0000 mm): Footprint TP_RX
+    @(14.2000 mm, 12.1500 mm): Footprint TOUCH
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(24.7500 mm, 4.7500 mm): Footprint SPK+
+    @(10.7000 mm, 5.0000 mm): Footprint CHG-
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(31.8000 mm, 3.2500 mm): Footprint TP_3V3
+    @(17.8260 mm, 13.6480 mm): Footprint SW3
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(12.7500 mm, 9.2500 mm): Footprint BAT-
+    @(10.7000 mm, 3.3500 mm): Footprint CHG+
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(33.3000 mm, 3.5000 mm): Footprint TP_TX
+    @(8.8000 mm, 4.7000 mm): Footprint BAT-
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(26.2500 mm, 9.7500 mm): Footprint CHG+
+    @(8.6000 mm, 2.6000 mm): Footprint SPK-
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(31.8000 mm, 1.7500 mm): Footprint TP_IO0
+    @(6.9000 mm, 4.7000 mm): Footprint BAT+
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(31.8000 mm, 7.5000 mm): Footprint TP_DP
+    @(3.7762 mm, 4.3410 mm): Footprint TP_DP
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(24.7500 mm, 3.2500 mm): Footprint SPK-
+    @(-3.2238 mm, 7.0910 mm): Footprint TP_GND
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(38.8000 mm, 5.5000 mm): Footprint TP_GND
+    @(3.7762 mm, 10.8410 mm): Footprint TP_3V3
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(16.7500 mm, 9.2500 mm): Footprint TOUCH
+    @(3.7762 mm, 7.8410 mm): Footprint TP_IO0
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(19.5000 mm, 1.5000 mm): Footprint BAT+
+    @(3.7762 mm, 5.8410 mm): Footprint TP_DN
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(31.8000 mm, 9.0000 mm): Footprint TP_DN
+    @(3.7762 mm, 2.8410 mm): Footprint TP_RX
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(15.0000 mm, 9.2500 mm): Footprint CHG-
+    @(3.7762 mm, 9.3410 mm): Footprint TP_EN
 [lib_footprint_issues]: The current configuration does not include the footprint library 'Totem'.
     Local override; warning
-    @(31.8000 mm, 4.7500 mm): Footprint TP_EN
+    @(2.2762 mm, 7.0910 mm): Footprint TP_TX
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(21.8000 mm, 4.7500 mm): Via [AMP_SD] on F.Cu - B.Cu
+    @(16.8220 mm, 11.4400 mm): Via [BTN] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(7.8000 mm, 9.8400 mm): Via [CAM_PWR_EN] on F.Cu - B.Cu
+    @(13.4720 mm, 5.1400 mm): Via [CAM_SIOC] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(4.6000 mm, 7.4900 mm): Via [CAM_SIOD] on F.Cu - B.Cu
+    @(18.0220 mm, 12.4400 mm): Via [I2S_DOUT] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(6.6000 mm, 5.5900 mm): Via [CAM_VSYNC] on F.Cu - B.Cu
+    @(20.2500 mm, 11.7000 mm): Via [I2S_LRCLK] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(16.7500 mm, 5.3000 mm): Via [CAM_Y9] on F.Cu - B.Cu
+    @(12.1220 mm, 6.3400 mm): Via [MIC_DATA] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(9.9000 mm, 4.1000 mm): Via [EN] on F.Cu - B.Cu
+    @(16.0220 mm, 10.0900 mm): Via [TOUCH_IO] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(7.8000 mm, 8.4900 mm): Via [I2S_LRCLK] on F.Cu - B.Cu
+    @(12.1220 mm, 7.1400 mm): Via [U0TX] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(14.8500 mm, 10.6000 mm): Via [LED_STAT] on F.Cu - B.Cu
+    @(18.9720 mm, 5.9400 mm): Via [USB_DN] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(13.2500 mm, 1.4000 mm): Via [MIC_CLK] on F.Cu - B.Cu
+    @(19.7500 mm, 16.1000 mm): Via [VSYS] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(24.5000 mm, 7.1000 mm): Via [VSYS] on F.Cu - B.Cu
+    @(21.9920 mm, 15.0500 mm): Via [CAM_AVDD] on F.Cu - B.Cu
 [via_dangling]: Via is not connected or connected on only one layer
     Local override; warning
-    @(21.8000 mm, 3.7500 mm): Via [AMP_GAIN] on F.Cu - B.Cu
-[via_dangling]: Via is not connected or connected on only one layer
-    Local override; warning
-    @(6.1000 mm, 7.4900 mm): Via [CAM_RESET] on F.Cu - B.Cu
+    @(22.9920 mm, 14.0500 mm): Via [CAM_RESET] on F.Cu - B.Cu
 
 ** Found 0 unconnected pads **
 

@@ -99,3 +99,32 @@ KiCad's); this changes J1 only. Each part's rotation in JLCPCB's preview is stil
 **Price (JLCPCB quote page, 5 bare boards, normal build time).** 91.93 USD, of which 0.15 mm vias
 53.11 (33.21 plus a forced Kelvin test 16.58 and TG155 material 3.32) and filled-and-capped vias
 19.92 (16.61 plus plating 3.31). Detail in `factory/ASSEMBLY_NOTES.md`. Assembly not priced.
+
+## 2026-12-19: board reshaped to fit the owner's shell; camera connector corrected
+
+**Why.** Two findings against the 30 x 11 mm board, both before any order:
+- **Camera connector mirrored.** Checked against Seeed's OV3660 drawing (contacts on the side away from the lens):
+  with the bottom-contact FH12-24S-0.5SH (C202112) cable pin n landed on pad 25 - n. J1 is now the top-contact
+  **FH12A-24S-0.5SH(55), JLCPCB C506794** (2,256 in stock on 2026-12-18). The net list is unchanged. The land
+  pattern is taken as the same; Hirose's drawing could not be downloaded to confirm.
+- **Shell.** The owner's shell `body_v2` has the camera looking out of one end and the speaker at the other.
+  The flat cable cannot twist, so J1 must lie across the shell; the 30 x 11 mm board could not do that. The owner
+  chose to redesign the board and, on 2026-12-19, to keep it shaped to the shell rather than rectangular.
+
+**What changed.**
+- Outline: follows the shell's inside (`mech/shell_fit.py` writes `mech/board_outline.json`): 22.5 x 18.2 mm
+  overall, 327 mm2 (the 30 x 11 mm board was 330 mm2). Tail unchanged in size, now at the speaker end.
+- Sides: U1, J1, antenna parts and wire pads on the front (towards the lid); all else on the back.
+- Placement and routing redone (`kicad/build_pcb.py`, `route_pcb.py`); `kicad/fix_thermals.py` added.
+- `check_layout_rules.py`: outline read from the shell fit; the J1 rule is measured against the board's sides;
+  the battery ground is reported as vias in the pad when it has no track.
+- Shell: needs 37.7 mm outside length (was 34.9), 9.7 mm inside depth (was 5.0), the camera hole moved, flat
+  seats for the camera and speaker, and a lid. Detail and the depth stack in `mech/README.md`. All proposals.
+
+**Checks.** 0 design-rule errors, 0 open, NETLIST MATCH (237 connections, 55 nets). Layout rules: 12 pass,
+**3 fail**: camera lines spread 13.7 mm (limit 5), ground beside the antenna at 5 of 24 points, J1 on the
+18.2 mm edge instead of the long side. `accepted_departures.json` is cleared: the earlier acceptances were
+for the earlier board. Status: on hold until the owner decides.
+
+**Not done.** JLCPCB price not re-quoted for the new outline. The assembly concept in `assembly/` still
+shows the earlier board and shell; `mech/` replaces it.

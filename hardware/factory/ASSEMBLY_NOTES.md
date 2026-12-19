@@ -5,9 +5,9 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
 ## Board order
 - 4 layers, 0.8 mm thick, 1 oz outer copper. Layer 2 is a solid ground plane.
 - Surface finish: ENIG (needed for the 0.4 mm pitch chip and for vias in pads).
-- Vias: 272 in all, sizes (pad / hole, mm) [(0.35, 0.15)]. Holes of 0.15 mm are below JLCPCB's
+- Vias: 190 in all, sizes (pad / hole, mm) [(0.35, 0.15)]. Holes of 0.15 mm are below JLCPCB's
   preferred 0.2 mm: pick the matching "min via hole size / diameter" option. It costs more.
-- **Via in pad: 99 vias sit on or touch a part's pad. Order the via-in-pad process
+- **Via in pad: 78 vias sit on or touch a part's pad. Order the via-in-pad process
   (epoxy filled and capped).** Without it solder runs down the holes.
 - Smallest track 0.10 mm, smallest spacing 0.10 mm, copper to edge 0.2 mm.
 - Antenna track: [0.15] mm wide. This is the 50 ohm width from JLCPCB's impedance calculator for
@@ -24,6 +24,7 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
   extended-library parts). Check stock again on the day. Lines without a number: none.
   - 1uF: C5209398 second choice C181054 Murata GRM033R61A105ME15D
   - LED green 0402: C160479 emerald-green 0402 parts need 2.6-3.6 V, too high for a 3.3 V drive
+  - 24-pin 0.5 mm pitch FPC connector: C506794 Top contact (JLCPCB listing, read 2026-12-18). The bottom-contact FH12-24S-0.5SH (C202112) would mirror all 24 camera pins. Land pattern taken as the same as FH12-24S-0.5SH: not checked against Hirose's drawing.
   - LP5907MFX-2.8/NOPB: C2861774 The plain LP5907MFX-2.8/NOPB (C186700) had 16 in stock against a minimum buy of 28 on 2026-12-18, so it cannot be ordered. Go back to C186700 if it is restocked.
 - R16 is not fitted (DNP).
 - Rotation: bottom-side rotations in the placement file follow JLCPCB's rule (180 minus KiCad's).
@@ -35,6 +36,8 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
 - Battery, speaker, camera cable, antenna and touch wire are soldered or plugged by hand afterwards.
 
 ## Price check (2026-12-18, JLCPCB quote page, not signed in)
+**This quote was for the earlier 47 x 11 mm outline. The reshaped board is 39.4 x 18.3 mm overall and has not been re-quoted; expect a similar total, since the charges below do not depend on size.**
+
 Bare boards only, 5 pieces, 47 x 11 mm, 4 layers, 0.8 mm, normal build time (3-4 days), before shipping, tax and coupons:
 
 | Item | USD |

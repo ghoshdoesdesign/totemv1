@@ -1,38 +1,31 @@
-SUPERSEDED, DO NOT ORDER: these files are for the earlier 30 x 11 mm board. The board is being redesigned to fit the shell (hardware/mech); new files will replace these.
-
-ORDER-READY by DRC; 2 layout rule(s) not met and accepted by the owner (below)
+DRC CLEAN, ON HOLD: 3 layout rule(s) not met; the owner accepts or changes them before any order
 
 DRC: 0 errors, 0 unconnected items
-  copper_sliver (warning): 1
   lib_footprint_issues (warning): 16
-  via_dangling (warning): 12
+  via_dangling (warning): 11
 
 Layout rules (kicad/check_layout_rules.py):
-  NOTE  Outline: 46.9 x 11.1 mm overall including the snap-off tail; main board 30.1 x 11.0 mm after snapping (tail 16 mm + 0.8 mm slot)
+  NOTE  Outline: 39.4 x 18.3 mm overall including the snap-off tail; main board 22.5 x 18.2 mm after snapping, 327 mm2, shaped to the shell cavity (mech/shell_fit.py)
   PASS  Layers: 4 copper layers, 0.80 mm
   PASS  Layer 2 ground plane: 0 tracks on layer 2, zone nets ['GND'], filled as 1 piece(s)
   PASS  Chip footprint: LGA-56-1EP_7x7mm_P0.4mm_EP4x4mm (Espressif library), 6 ground vias in the centre pad
-  PASS  Antenna trace length: U1.1->R3 1.26 + R3 pad to pad 0.64 + R3->J2.1 1.68 = 3.58 mm (limit 5)
+  PASS  Antenna trace length: U1.1->R3 2.00 + R3 pad to pad 0.64 + R3->J2.1 1.88 = 4.52 mm (limit 5)
   PASS  Antenna trace width: [0.15] mm; JLCPCB's calculator gives 0.15 mm for 50 ohm on stack-up JLC04081H-3313 (must be ordered with that stack-up)
-  NOTE  Antenna matching pad C11: reached by a 1.61 mm stub from J2 (no room beside J2)
+  NOTE  Antenna matching pad C11: reached by a 1.40 mm stub from J2 (no room beside J2)
   PASS  Nothing routed beneath the antenna trace: 0 other-net tracks or vias within 0.3 mm on layers 3-4 []
-  FAIL  Ground beside the antenna trace: top-layer ground found at 11 of 24 sample points 0.35 mm either side
+  FAIL  Ground beside the antenna trace: top-layer ground found at 5 of 24 sample points 0.35 mm either side
   PASS  Decoupling within 2 mm of its chip pin: 17 of 17 within 2.0 mm (distance in the board plane, pad centre to pad centre)
-  NOTE  Camera supply capacitors at J1 (connector, not a chip): C19->J1.11 1.60 mm (same side); C23->J1.10 1.40 mm (back); C17->J1.4 0.00 mm (back); C18->J1.4 0.80 mm (back)
-  PASS  J1 along a long edge: J1 rotation 0 deg, its long axis along the board length
-  PASS  CAM_XCLK away from the antenna trace: nearest track end 4.2 mm from it
-  PASS  CAM_PCLK away from the antenna trace: nearest track end 4.8 mm from it
-  FAIL  Camera data lines matched within 5 mm: spread 7.6 mm (Y2 2.7, Y3 2.7, Y4 2.7, Y5 2.7, Y6 2.7, Y7 2.7, Y8 2.7, Y9 10.3), vias counted as 0.8 mm
+  NOTE  Camera supply capacitors at J1 (connector, not a chip): C19->J1.11 0.20 mm (back); C23->J1.10 1.06 mm (back); C17->J1.4 1.49 mm (back); C18->J1.4 1.60 mm (same side)
+  FAIL  J1 along a long edge: J1 (about 15.2 mm long) lies along the camera-end edge, which is 18.2 mm; the longer side of the board is 22.5 mm. The flat cable cannot twist, so J1 must be parallel to the camera face at the end of the shell
+  PASS  CAM_XCLK away from the antenna trace: nearest track end 6.1 mm from it
+  PASS  CAM_PCLK away from the antenna trace: nearest track end 6.4 mm from it
+  FAIL  Camera data lines matched within 5 mm: spread 13.7 mm (Y2 1.9, Y3 1.9, Y4 2.0, Y5 1.9, Y6 2.0, Y7 1.9, Y8 2.1, Y9 15.6), vias counted as 0.8 mm
   NOTE  Connector direction: print the board 1:1 and lay the real camera cable on J1 before ordering
-  PASS  Microphone hole: 1 sound-port hole(s) from Knowles footprint; 5.4 mm from the nearest speaker pad (reported; as far as placement allows)
-  PASS  Speaker traces at least 0.3 mm: min width 0.30 mm; lengths SPK_P 4.5, SPK_N 7.2 mm
-  PASS  Battery traces at least 0.4 mm: VSYS min 0.40 mm over 67 segments; BAT- ground stubs [0.4] mm to plane vias
+  PASS  Microphone hole: 1 sound-port hole(s) from Knowles footprint; 12.4 mm from the nearest speaker pad (reported; as far as placement allows)
+  PASS  Speaker traces at least 0.3 mm: min width 0.30 mm; lengths SPK_P 17.6, SPK_N 18.4 mm
+  PASS  Battery traces at least 0.4 mm: VSYS min 0.40 mm over 161 segments; BAT- has no trace: 2 ground vias inside the pad go straight to the layer-2 ground plane
   NOTE  Touch pad: board pad 1.2 x 1.0 mm is a wire pad for the 6-8 mm touch plate on the outer face; no plate on this board
-  13 pass, 2 fail, 5 notes
-
-Accepted departures (accepted_departures.json):
-  Ground beside the antenna trace: Accepted by the owner on 2026-12-18 for the first sample board. Measure Wi-Fi range at bring-up; if poor, change the layout round the antenna on the next board.
-  Camera data lines matched within 5 mm: Accepted by the owner on 2026-12-18. Y9 is fixed on GPIO48, on the far side of U1 from J1; spread 7.6 mm.
+  12 pass, 3 fail, 5 notes
 
 Before any order: the layout-rule check (kicad/check_layout_rules.py), the 1:1 camera-cable
 check on the printed page, JLCPCB stock for every BOM line on the day (numbers are in the BOM),

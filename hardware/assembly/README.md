@@ -1,5 +1,7 @@
 # Totem v1: assembly concept
 
+**Superseded on 2026-12-19.** This study shows the earlier 25 mm board in a 14 mm wide shell. The board is now shaped to the owner's shell `body_v2`; see `../mech/README.md` for the current fit study.
+
 The board with everything inside the shell: battery, camera and its cable, speaker, antenna and touch pad.
 It is a layout study to check that the parts fit, not a shell ready to print (that is work-plan step 10).
 
