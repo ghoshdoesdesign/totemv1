@@ -115,13 +115,14 @@ FIXED = {
     # wire pads, grouped at the speaker end of the front
     'SPK+': (7.0, 2.6, 0, 'F'), 'SPK-': (8.6, 2.6, 0, 'F'),
     'BAT+': (6.9, 4.7, 0, 'F'), 'BAT-': (8.8, 4.7, 0, 'F'),
-    'CHG+': (10.7, 2.7, 0, 'F'), 'CHG-': (10.7, 4.4, 0, 'F'),
-    'TOUCH': (14.2, 12.15, 0, 'F'),                 # below U1, clear of the way to the tail
+    'CHG+': (10.7, 3.35, 0, 'F'), 'CHG-': (10.7, 5.0, 0, 'F'),   # clear of the two speaker tracks along the edge
+    # touch: its series resistor on the front straight below U1's touch pin, the wire pad beside it (no vias)
+    'R18': (U1_X - 0.2, U1_Y + 5.11, 270, 'F'), 'TOUCH': (14.2, 12.15, 0, 'F'),
     # the way from the board to the tail (front, y 5.6 to 7.0 at the speaker-end edge) is kept free of pads.
     # charger on the back under the battery pads, next to the tail's USB power
     'U3': (8.6, 3.9, 180, 'B'),
     # speaker amplifier on the back below U1, next to U1's sound pins
-    'U6': (20.5, 13.9, 0, 'B'),
+    'U6': (20.5, 13.9, 180, 'B'),                   # speaker pins away from J1's via rows
     # tail
     'J3': (TX0 + 4.2, TYM, 270, 'F'),
     'SW1': (TX1 - 3.3, TYM - 3.1, 0, 'F'),
@@ -317,6 +318,9 @@ def main():
                 bb = z.GetBoundingBox()
                 placed['B'].append(('J2-keepout', (bb.GetLeft() / 1e6 - 0.1, bb.GetTop() / 1e6 - 0.1,
                                                    bb.GetRight() / 1e6 + 0.1, bb.GetBottom() / 1e6 + 0.1)))
+        if ref == 'R3':
+            # no part on the back under the antenna track: its pads could only be reached by copper beneath the antenna
+            placed['B'].append(('antenna-keepout', (x - 3.4, y - 1.45, x + 1.7, y + 0.45)))
         tail = x < X0
         if not inside(r, tail) and ref != 'J3':
             print(f'WARN fixed {ref} outside outline: {[round(v, 2) for v in r]}')
