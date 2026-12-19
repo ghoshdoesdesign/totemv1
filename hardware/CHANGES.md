@@ -140,3 +140,4 @@ shows the earlier board and shell; `mech/` replaces it.
 - Owner chose the 1.0 mm bend radius (2026-12-19). Shell proposal is now 38.4 mm outside length and 10.6 mm inside
   depth, with the board 4.0 mm below the lid. The board is unchanged: `mech/shell_fit.py` no longer rewrites
   `board_outline.json` unless asked, and checks that the laid-out board fits (0.40 mm to the nearest wall).
+- Owner accepted the three unmet layout rules for the first sample (2026-12-19); recorded in `accepted_departures.json`.

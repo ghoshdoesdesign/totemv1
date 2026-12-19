@@ -2,8 +2,7 @@
 
 Board file: `kicad/totem_board_v1.kicad_pcb`. Checks: `kicad/check_pcb_netlist.py` (NETLIST MATCH),
 KiCad design rules check (0 errors, 0 open), `kicad/check_layout_rules.py` (12 pass, 3 fail, 5 notes).
-Status: **design rules clean; ON HOLD. Three layout rules are NOT MET and the owner has not yet decided on them.**
-The acceptances given on 2026-12-18 were for the 30 x 11 mm board and do not carry over (`accepted_departures.json` is empty).
+Status: **design rules clean. The three rules marked NOT MET were accepted by the owner on 2026-12-19 for the first sample board** (`accepted_departures.json`). Measure Wi-Fi range at bring-up.
 
 ## Outline
 - Main board follows the inside of the owner's shell `body_v2`, lengthened and deepened (`mech/README.md`):

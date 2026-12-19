@@ -1,1 +1,5 @@
-{}
+{
+  "Ground beside the antenna trace": "Accepted by the owner on 2026-12-19 for the first sample of the reshaped board. Top-layer ground at 5 of 24 sample points. Measure Wi-Fi range at bring-up; the matching pads C10/C11 are there if it is poor.",
+  "J1 along a long edge": "Accepted by the owner on 2026-12-19. J1 lies along the 18.2 mm camera-end edge: the camera looks out of the shell's end and the flat cable cannot twist.",
+  "Camera data lines matched within 5 mm": "Accepted by the owner on 2026-12-19. Spread 13.7 mm (Y2-Y8 1.9 to 2.1 mm, Y9 15.6 mm); Y9 is fixed on GPIO48, on the side of U1 away from J1."
+}

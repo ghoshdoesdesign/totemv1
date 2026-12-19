@@ -1,4 +1,4 @@
-DRC CLEAN, ON HOLD: 3 layout rule(s) not met; the owner accepts or changes them before any order
+ORDER-READY by DRC; 3 layout rule(s) not met and accepted by the owner (below)
 
 DRC: 0 errors, 0 unconnected items
   lib_footprint_issues (warning): 16
@@ -26,6 +26,11 @@ Layout rules (kicad/check_layout_rules.py):
   PASS  Battery traces at least 0.4 mm: VSYS min 0.40 mm over 161 segments; BAT- has no trace: 2 ground vias inside the pad go straight to the layer-2 ground plane
   NOTE  Touch pad: board pad 1.2 x 1.0 mm is a wire pad for the 6-8 mm touch plate on the outer face; no plate on this board
   12 pass, 3 fail, 5 notes
+
+Accepted departures (accepted_departures.json):
+  Ground beside the antenna trace: Accepted by the owner on 2026-12-19 for the first sample of the reshaped board. Top-layer ground at 5 of 24 sample points. Measure Wi-Fi range at bring-up; the matching pads C10/C11 are there if it is poor.
+  J1 along a long edge: Accepted by the owner on 2026-12-19. J1 lies along the 18.2 mm camera-end edge: the camera looks out of the shell's end and the flat cable cannot twist.
+  Camera data lines matched within 5 mm: Accepted by the owner on 2026-12-19. Spread 13.7 mm (Y2-Y8 1.9 to 2.1 mm, Y9 15.6 mm); Y9 is fixed on GPIO48, on the side of U1 away from J1.
 
 Before any order: the layout-rule check (kicad/check_layout_rules.py), the 1:1 camera-cable
 check on the printed page, JLCPCB stock for every BOM line on the day (numbers are in the BOM),
