@@ -189,9 +189,14 @@ def main():
     vw = [mm(t.GetWidth()) for t in by_net['VSYS']]
     gw = [mm(t.GetWidth()) for t in by_net['GND'] if any(
         t.GetStart() == p.GetPosition() or t.GetEnd() == p.GetPosition() for p in b.FindFootprintByReference('BAT-').Pads())]
-    say('PASS' if vw and min(vw) >= 0.4 - 1e-9 and gw and min(gw) >= 0.4 - 1e-9 else 'FAIL',
-        'Battery traces at least 0.4 mm',
-        f'VSYS min {min(vw) if vw else 0:.2f} mm over {len(vw)} segments; BAT- ground stubs {gw} mm to plane vias')
+    bp = b.FindFootprintByReference('BAT-').Pads()[0]
+    inpad = [v for v in vias if v.GetNetname() == 'GND' and
+             (v.GetPosition() - bp.GetPosition()).EuclideanNorm() + v.GetWidth(pcbnew.F_Cu) // 2 <= bp.GetSize().x // 2]
+    gnd_ok = (gw and min(gw) >= 0.4 - 1e-9) or (not gw and len(inpad) >= 2)
+    say('PASS' if vw and min(vw) >= 0.4 - 1e-9 and gnd_ok else 'FAIL', 'Battery traces at least 0.4 mm',
+        f'VSYS min {min(vw) if vw else 0:.2f} mm over {len(vw)} segments; BAT- ' +
+        (f'ground stubs {gw} mm to plane vias' if gw else
+         f'has no trace: {len(inpad)} ground vias inside the pad go straight to the layer-2 ground plane'))
 
     # ---- touch pad ----
     tp = b.FindFootprintByReference('TOUCH')
