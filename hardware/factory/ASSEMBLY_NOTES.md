@@ -5,9 +5,9 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
 ## Board order
 - 4 layers, 0.8 mm thick, 1 oz outer copper. Layer 2 is a solid ground plane.
 - Surface finish: ENIG (needed for the 0.4 mm pitch chip and for vias in pads).
-- Vias: 190 in all, sizes (pad / hole, mm) [(0.35, 0.15)]. Holes of 0.15 mm are below JLCPCB's
+- Vias: 189 in all, sizes (pad / hole, mm) [(0.35, 0.15)]. Holes of 0.15 mm are below JLCPCB's
   preferred 0.2 mm: pick the matching "min via hole size / diameter" option. It costs more.
-- **Via in pad: 78 vias sit on or touch a part's pad. Order the via-in-pad process
+- **Via in pad: 77 vias sit on or touch a part's pad. Order the via-in-pad process
   (epoxy filled and capped).** Without it solder runs down the holes.
 - Smallest track 0.10 mm, smallest spacing 0.10 mm, copper to edge 0.2 mm.
 - Antenna track: [0.15] mm wide. This is the 50 ohm width from JLCPCB's impedance calculator for

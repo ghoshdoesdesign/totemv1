@@ -70,7 +70,7 @@ file in this folder is the checked result. Rerunning `route_pcb.py` overwrites i
 - Track and spacing 0.1 mm, copper to edge 0.2 mm, hole to copper 0.15 mm.
 - Vias 0.35 mm pad / 0.15 mm hole, hole to hole 0.2 mm. JLCPCB's page gives 0.15 / 0.25 mm as the
   multilayer minimum, 0.2 mm via hole to track, and says holes under 0.2 mm cost more.
-- Via in pad: 78 of 190 vias sit on or touch a pad. The board must be ordered with JLCPCB's
+- Via in pad: 77 of 189 vias sit on or touch a pad. The board must be ordered with JLCPCB's
   via-in-pad process (filled and capped). Its price was not checked.
 - MAX98357A footprint uses a 1.23 mm exposed pad: confirm against the Maxim datasheet land pattern.
 - J1 is ordered as the top-contact Hirose FH12A-24S-0.5SH(55) (JLCPCB C506794); the footprint is KiCad's FH12-24S land

@@ -80,7 +80,7 @@ At the camera connector (a connector, not a chip): C19->J1.11 0.20; C23->J1.10 1
 ## Departures and things to know
 1. Three rules not met (above): camera length match, ground on both sides of the antenna, J1 on a long edge.
 2. The speaker tracks are 17.6 and 18.4 mm, against 4.5 and 7.2 mm on the earlier board. The rule asks for short tracks without a number.
-3. Vias are 0.35 mm with 0.15 mm holes, and 78 of 190 sit on or touch pads. This needs JLCPCB's small-via
+3. Vias are 0.35 mm with 0.15 mm holes, and 77 of 189 sit on or touch pads. This needs JLCPCB's small-via
    option and its via-in-pad (filled and capped) process. The price was quoted for the earlier outline only.
 4. U6 (amplifier) centre pad has 1 of 4 ground vias; it is also joined to the back ground pour.
 5. VSYS reaches U6 through single 0.35 mm vias between layers. The track rule is met; the via current

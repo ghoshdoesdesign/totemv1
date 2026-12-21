@@ -1,12 +1,12 @@
 %TF.GenerationSoftware,KiCad,Pcbnew,9.0.9-9.0.9~ubuntu24.04.1*%
-%TF.CreationDate,2026-12-19T08:07:12+00:00*%
+%TF.CreationDate,2026-12-21T13:58:22+00:00*%
 %TF.ProjectId,totem_board_v1,746f7465-6d5f-4626-9f61-72645f76312e,rev?*%
 %TF.SameCoordinates,Original*%
 %TF.FileFunction,Copper,L2,Inr*%
 %TF.FilePolarity,Positive*%
 %FSLAX46Y46*%
 G04 Gerber Fmt 4.6, Leading zero omitted, Abs format (unit mm)*
-G04 Created by KiCad (PCBNEW 9.0.9-9.0.9~ubuntu24.04.1) date 2026-12-19 08:07:12*
+G04 Created by KiCad (PCBNEW 9.0.9-9.0.9~ubuntu24.04.1) date 2026-12-21 13:58:22*
 %MOMM*%
 %LPD*%
 G01*
@@ -161,7 +161,6 @@ X-2878799Y-3340965D03*
 X22496000Y-8648000D03*
 X21542000Y-16050000D03*
 X24576000Y-16535500D03*
-X13988500Y-6898000D03*
 X16222000Y-8540000D03*
 X-2378799Y-10290965D03*
 X8800000Y-4700000D03*

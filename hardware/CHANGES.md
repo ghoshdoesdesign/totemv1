@@ -141,3 +141,20 @@ shows the earlier board and shell; `mech/` replaces it.
   depth, with the board 4.0 mm below the lid. The board is unchanged: `mech/shell_fit.py` no longer rewrites
   `board_outline.json` unless asked, and checks that the laid-out board fits (0.40 mm to the nearest wall).
 - Owner accepted the three unmet layout rules for the first sample (2026-12-19); recorded in `accepted_departures.json`.
+
+## 2026-12-21: ground strip beside U1's centre pad removed (board maker's check)
+
+**Why.** A second board maker's check of the Gerbers pointed at the front layer beside U1's centre pad: a strip of
+ground fill about 0.25 mm wide between the centre pad and the track next to it, joined to the rest of the ground only
+through one via at (13.99, 6.90). The owner asked for it to be removed before the maker confirmed the spot.
+
+**Change.** `kicad/fix_dfm_strip.py`: that via deleted (190 → 189 vias) and a no-fill area added over the gap
+(x 13.72 to 14.20, y 5.20 to 8.40, front layer). No track, part or net changed.
+
+**Checks after.** Design rules 0 errors, 0 unconnected; netlist match (237 connections, 55 nets); layout rules 12
+pass and the same 3 accepted departures; U1's centre pad keeps its 6 ground vias. Factory files regenerated.
+
+**Open with this maker.** Whether their smallest via pad is 0.30 mm across (the board's 0.35 mm passes) or hole plus
+0.30 mm (0.45 mm: tried, 412 spacing clashes on 127 vias even at 0.40 mm, so a full re-route); 0.10 mm tracks and
+gaps; filled and capped vias in pads (77 now sit on or touch a pad); the 0.1 mm
+layer 1 to 2 spacing for the antenna track.
