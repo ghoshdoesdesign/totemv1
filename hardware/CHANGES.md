@@ -158,3 +158,13 @@ pass and the same 3 accepted departures; U1's centre pad keeps its 6 ground vias
 0.30 mm (0.45 mm: tried, 412 spacing clashes on 127 vias even at 0.40 mm, so a full re-route); 0.10 mm tracks and
 gaps; filled and capped vias in pads (77 now sit on or touch a pad); the 0.1 mm
 layer 1 to 2 spacing for the antenna track.
+
+## 2026-12-23: parts list for PCB Power (no change to the board)
+
+`factory/totem_board_v1_bom_mpn.csv` lists makers' part numbers for PCB Power's parts tool, one line per number.
+Two parts its suppliers do not list are replaced in that file only; the JLCPCB list keeps the originals.
+
+- C12, C13: TDK C1005X5R1A475KTJ00E -> Murata GRM155R61A475MEAAD (4.7 uF, 10 V, X5R, 0402; 20% in place of 10%).
+- D1: BrtLed BL-HJC37A-AV-TRB (amber) -> Kingbright APHHS1005SYCK (yellow, 2 V, 0402). The charge light is yellow.
+
+Specs are from DigiKey's listings, read 2026-12-23. Stock in India was not checked.

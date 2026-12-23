@@ -216,6 +216,12 @@ RESISTOR_MPN = {'10k': 'RC0201FR-0710KL', '0R': 'RC0201JR-070RL', '13.7k 1%': 'R
                 '470R': 'RC0201FR-07470RL', '5.1k': 'RC0201FR-075K1L'}
 
 
+# Parts PCB Power's suppliers (DigiKey, RS, Mouser, element14) do not list, and what replaces them in the
+# maker's-part-number list only. Specs read from DigiKey's listings on 2026-12-23. The JLCPCB list is unchanged.
+MPN_SWAP = {'C1005X5R1A475KTJ00E': ('Murata', 'GRM155R61A475MEAAD', '4.7uF 10V X5R 0402, 20%'),
+            'BL-HJC37A-AV-TRB': ('Kingbright', 'APHHS1005SYCK', 'yellow 590 nm, 2 V, 0402; replaces the amber BrtLed part')}
+
+
 def bom_mpn():
     """The parts list for an assembler other than JLCPCB: maker and maker's part number in place of JLCPCB's stock number,
     one line per part number (PCB Power's parts tool refuses the same number on two lines). Makers and numbers are the
@@ -239,9 +245,10 @@ def bom_mpn():
             desc = f'Capacitor {val}' + ('' if size(fp) in val else f', {size(fp)}')
         if val == 'LP5907MFX-2.8/NOPB':
             maker, mpn, note = 'TI', 'LP5907MFX-2.8/NOPB', 'LP5907QMFX-2.8Q1 is the same part in car grade and may be used'
+        if mpn in MPN_SWAP: maker, mpn, note = MPN_SWAP[mpn]
         if mpn in out:
             out[mpn][0] += ',' + refs
-            out[mpn][2] = {'KMR231GLFS': 'Push button (BOOT, RESET)'}.get(mpn, 'Capacitor 4.7uF 10V X5R 0402')
+            out[mpn][2] = {'KMR231GLFS': 'Push button (BOOT, RESET)'}.get(mpn, 'Capacitor 4.7uF 10V X5R 0402'); out[mpn][4] = MPN_SWAP.get('C1005X5R1A475KTJ00E')[2] if refs == 'C13' else out[mpn][4]
         else:
             out[mpn] = [refs, maker, desc, fp, note]
     with open(os.path.join(OUT, 'totem_board_v1_bom_mpn.csv'), 'w', newline='') as f:
