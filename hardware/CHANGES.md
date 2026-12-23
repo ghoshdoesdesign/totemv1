@@ -168,3 +168,11 @@ Two parts its suppliers do not list are replaced in that file only; the JLCPCB l
 - D1: BrtLed BL-HJC37A-AV-TRB (amber) -> Kingbright APHHS1005SYCK (yellow, 2 V, 0402). The charge light is yellow.
 
 Specs are from DigiKey's listings, read 2026-12-23. Stock in India was not checked.
+
+## 2026-12-23: owner's decision on via covering for the JLCPCB order (no change to the board)
+
+JLCPCB's order form on this date greyed out "Epoxy Filled & Capped" for this board (4 layers, 0.8 mm, ENIG,
+0.15 mm vias) and priced "Copper paste Filled & Capped" at 331.42 USD for 5 boards (the 2026-12-18 quote had epoxy
+at 16.61 USD). The owner chose "Plugged" (board price 75.31 USD) and accepted the risk: the 77 vias on or touching
+part pads stay open, so some solder joints may come out weak, mainly on the 0201 parts and under U1.
+`factory/ASSEMBLY_NOTES.md` still states the design's need for filled and capped vias.
