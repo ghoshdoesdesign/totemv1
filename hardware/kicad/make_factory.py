@@ -259,11 +259,24 @@ def bom_mpn():
     assert sum(len(v[0].split(',')) for v in out.values()) == 61
 
 
+def merge_jlc_bom():
+    """One line per JLCPCB part number: JLCPCB's parts table does not match a number that is on two lines."""
+    import csv
+    p = os.path.join(OUT, 'totem_board_v1_bom_jlc.csv')
+    rows = list(csv.DictReader(open(p))); out = {}
+    for r in rows:
+        k = r['JLCPCB Part #']
+        if k in out: out[k]['Designator'] += ',' + r['Designator']
+        else: out[k] = dict(r)
+    with open(p, 'w', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=rows[0].keys()); w.writeheader(); w.writerows(out.values())
+
+
 def package():
     """Assembly drawing, then one zip with everything a factory asks for."""
     import zipfile
     subprocess.run([sys.executable, os.path.join(HERE, 'make_assembly_drawing.py')], check=True, capture_output=True)
-    bom_mpn()
+    merge_jlc_bom(); bom_mpn()
     names = ['totem_board_v1_bom_jlc.csv', 'totem_board_v1_bom_mpn.csv', 'totem_board_v1_cpl_jlc.csv', 'totem_board_v1_assembly_drawing.pdf',
              'totem_board_v1_gerbers.zip', 'gerbers/totem_board_v1-PTH.drl', 'gerbers/totem_board_v1-NPTH.drl',
              'ASSEMBLY_NOTES.md', 'STATUS.txt']
