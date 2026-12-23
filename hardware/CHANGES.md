@@ -176,3 +176,17 @@ JLCPCB's order form on this date greyed out "Epoxy Filled & Capped" for this boa
 at 16.61 USD). The owner chose "Plugged" (board price 75.31 USD) and accepted the risk: the 77 vias on or touching
 part pads stay open, so some solder joints may come out weak, mainly on the 0201 parts and under U1.
 `factory/ASSEMBLY_NOTES.md` still states the design's need for filled and capped vias.
+
+## 2026-12-23: JLCPCB order placed; placement preview shows four chips turned wrong (open)
+
+Order W2026122402005741 (5 boards, assembled both sides, plugged vias) is in JLCPCB's file review. All 29 part lines
+are selected, none unselected. JLCPCB's placement preview, compared with pad 1 positions read from the board file:
+
+- Correct: U1, U2, MK1, J1, J2, J3, SW1, SW2.
+- Wrong in the preview: U3 and U6 a quarter turn off; U4 and U5 half a turn off. The placement file has no per-part
+  correction for JLCPCB's library orientations (`make_factory.py` applies only "180 minus KiCad" on the bottom side).
+- LEDs D1-D3: polarity could not be read from the preview.
+
+Not yet fixed in `totem_board_v1_cpl_jlc.csv`: the direction JLCPCB counts bottom-side rotation in has not been
+confirmed, so the quarter-turn corrections would be a guess. The owner is asking JLCPCB to place these parts by the
+board's pin-1 marks and will check JLCPCB's final placement (DFM Analysis) before approving.
