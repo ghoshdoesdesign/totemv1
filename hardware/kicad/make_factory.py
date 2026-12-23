@@ -209,11 +209,43 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
     print(f'BOM lines {len(groups)}, placed parts {len(placed)}')
 
 
+def bom_mpn():
+    """The parts list for an assembler other than JLCPCB: maker and maker's part number in place of JLCPCB's stock number.
+    Makers and numbers are the ones recorded in jlc_parts.json. Resistors there carry only the maker's series, so they
+    are listed by value and size for the assembler to pick."""
+    import csv, json, re
+    parts = json.load(open(os.path.join(HERE, '..', 'jlc_parts.json')))
+    rows = list(csv.DictReader(open(os.path.join(OUT, 'totem_board_v1_bom_jlc.csv'))))
+    size = lambda fp: next((k for k in ('0201', '0402', '0603') if '_' + k + '_' in fp), '')
+    out = []
+    for r in rows:
+        val, refs, fp = r['Comment'], r['Designator'], r['Footprint']
+        text = parts[val]['part']; note = ''
+        m = re.match(r'(.+?) \((.+)\)$', text)
+        if m: text, note = m.group(1), m.group(2)
+        maker, _, mpn = text.partition(' ')
+        if maker in ('Analog', 'C&K'):                      # two-word and joined names
+            maker, mpn = ('Analog Devices', text[len('Analog Devices '):]) if maker == 'Analog' else (maker, mpn)
+        desc = val
+        if refs[0] == 'R':
+            desc = f'Resistor {val}{"" if "%" in val else " 5% or better"}, {size(fp)}'; note = f'{maker} RC0201 series or equivalent'; maker = mpn = 'any'
+        elif refs[0] == 'C':
+            desc = f'Capacitor {val}' + ('' if size(fp) in val else f', {size(fp)}')
+        if val == 'LP5907MFX-2.8/NOPB':
+            maker, mpn, note = 'TI', 'LP5907MFX-2.8/NOPB', 'LP5907QMFX-2.8Q1 is the same part in car grade and may be used'
+        if val == '4.7uF 6.3V X5R 0402': note = '10 V part, same as C12'
+        out.append([refs, len(refs.split(',')), desc, fp, maker, mpn, note])
+    with open(os.path.join(OUT, 'totem_board_v1_bom_mpn.csv'), 'w', newline='') as f:
+        w = csv.writer(f); w.writerow(['Designator', 'Qty per board', 'Description', 'Footprint', 'Maker', "Maker's part number", 'Note'])
+        w.writerows(out); w.writerow(['R16', 0, 'NOT FITTED: leave empty', 'R_0201_0603Metric', '', '', ''])
+
+
 def package():
     """Assembly drawing, then one zip with everything a factory asks for."""
     import zipfile
     subprocess.run([sys.executable, os.path.join(HERE, 'make_assembly_drawing.py')], check=True, capture_output=True)
-    names = ['totem_board_v1_bom_jlc.csv', 'totem_board_v1_cpl_jlc.csv', 'totem_board_v1_assembly_drawing.pdf',
+    bom_mpn()
+    names = ['totem_board_v1_bom_jlc.csv', 'totem_board_v1_bom_mpn.csv', 'totem_board_v1_cpl_jlc.csv', 'totem_board_v1_assembly_drawing.pdf',
              'totem_board_v1_gerbers.zip', 'gerbers/totem_board_v1-PTH.drl', 'gerbers/totem_board_v1-NPTH.drl',
              'ASSEMBLY_NOTES.md', 'STATUS.txt']
     with zipfile.ZipFile(os.path.join(OUT, 'totem_board_v1_factory_package.zip'), 'w', zipfile.ZIP_DEFLATED) as z:
