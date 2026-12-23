@@ -209,35 +209,47 @@ Status: see STATUS.txt. Do not order while it says ON HOLD or NOT FOR ORDER.
     print(f'BOM lines {len(groups)}, placed parts {len(placed)}')
 
 
+# Yageo part numbers for the resistors, read from LCSC's record of each JLCPCB stock number on 2026-12-23
+# (wmsc.lcsc.com product detail, field productModel).
+RESISTOR_MPN = {'10k': 'RC0201FR-0710KL', '0R': 'RC0201JR-070RL', '13.7k 1%': 'RC0201FR-0713K7L', '1k': 'RC0201FR-071KL',
+                '1M 1%': 'RC0201FR-071ML', '100k': 'RC0201FR-07100KL', '4.7k': 'RC0201FR-074K7L',
+                '470R': 'RC0201FR-07470RL', '5.1k': 'RC0201FR-075K1L'}
+
+
 def bom_mpn():
-    """The parts list for an assembler other than JLCPCB: maker and maker's part number in place of JLCPCB's stock number.
-    Makers and numbers are the ones recorded in jlc_parts.json. Resistors there carry only the maker's series, so they
-    are listed by value and size for the assembler to pick."""
+    """The parts list for an assembler other than JLCPCB: maker and maker's part number in place of JLCPCB's stock number,
+    one line per part number (PCB Power's parts tool refuses the same number on two lines). Makers and numbers are the
+    ones recorded in jlc_parts.json; R16 (not fitted) is left out."""
     import csv, json, re
     parts = json.load(open(os.path.join(HERE, '..', 'jlc_parts.json')))
     rows = list(csv.DictReader(open(os.path.join(OUT, 'totem_board_v1_bom_jlc.csv'))))
     size = lambda fp: next((k for k in ('0201', '0402', '0603') if '_' + k + '_' in fp), '')
-    out = []
+    out = {}
     for r in rows:
         val, refs, fp = r['Comment'], r['Designator'], r['Footprint']
         text = parts[val]['part']; note = ''
         m = re.match(r'(.+?) \((.+)\)$', text)
         if m: text, note = m.group(1), m.group(2)
         maker, _, mpn = text.partition(' ')
-        if maker in ('Analog', 'C&K'):                      # two-word and joined names
-            maker, mpn = ('Analog Devices', text[len('Analog Devices '):]) if maker == 'Analog' else (maker, mpn)
+        if maker == 'Analog': maker, mpn = 'Analog Devices', text[len('Analog Devices '):]
         desc = val
         if refs[0] == 'R':
-            desc = f'Resistor {val}{"" if "%" in val else " 5% or better"}, {size(fp)}'; note = f'{maker} RC0201 series or equivalent'; maker = mpn = 'any'
+            mpn = RESISTOR_MPN[val]; desc = f'Resistor {val.replace(" 1%", "")}, {size(fp)}'; note = ''
         elif refs[0] == 'C':
             desc = f'Capacitor {val}' + ('' if size(fp) in val else f', {size(fp)}')
         if val == 'LP5907MFX-2.8/NOPB':
             maker, mpn, note = 'TI', 'LP5907MFX-2.8/NOPB', 'LP5907QMFX-2.8Q1 is the same part in car grade and may be used'
-        if val == '4.7uF 6.3V X5R 0402': note = '10 V part, same as C12'
-        out.append([refs, len(refs.split(',')), desc, fp, maker, mpn, note])
+        if mpn in out:
+            out[mpn][0] += ',' + refs
+            out[mpn][2] = {'KMR231GLFS': 'Push button (BOOT, RESET)'}.get(mpn, 'Capacitor 4.7uF 10V X5R 0402')
+        else:
+            out[mpn] = [refs, maker, desc, fp, note]
     with open(os.path.join(OUT, 'totem_board_v1_bom_mpn.csv'), 'w', newline='') as f:
-        w = csv.writer(f); w.writerow(['Designator', 'Qty per board', 'Description', 'Footprint', 'Maker', "Maker's part number", 'Note'])
-        w.writerows(out); w.writerow(['R16', 0, 'NOT FITTED: leave empty', 'R_0201_0603Metric', '', '', ''])
+        w = csv.writer(f)
+        w.writerow(['Sr#', 'Ref Designator', 'Mfg Name', 'Manufacturer Part Number', 'QTY', 'Description', 'Footprint', 'Remarks'])
+        for i, (mpn, (refs, maker, desc, fp, note)) in enumerate(out.items(), 1):
+            w.writerow([i, refs, maker, mpn, len(refs.split(',')), desc, fp, note])
+    assert sum(len(v[0].split(',')) for v in out.values()) == 61
 
 
 def package():
