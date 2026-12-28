@@ -30,4 +30,11 @@ Do not connect anything to pins 35, 36, 37.
 ## Use
 
 Open this folder in Visual Studio Code with PlatformIO, plug the board's serial USB-C port into the
-computer, Upload, then open the serial monitor at 115200. Type `c`, `m`, `s` or `a`, or press BOOT.
+computer, Upload, then open the serial monitor at 115200. Type `c`, `m`, `s` or `a` for the tests.
+
+Demo: type `r` or press BOOT. It takes a picture, records 4 seconds and plays the recording back. For
+Wi-Fi, copy `src/secrets.example.h` to `src/secrets.h` and fill it in; the board then prints an address
+where the last picture and recording can be seen.
+
+Results on the owner's board, 2026-12-28: camera PASS (OV3660, 640x480), microphone responds to sound,
+speaker tone heard. The demo and Wi-Fi code that followed has not been compiled or run by its author.

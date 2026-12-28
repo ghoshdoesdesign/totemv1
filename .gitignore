@@ -6,3 +6,4 @@ totem.db
 server/data/
 .pytest_cache/
 .pio/
+firmware/devboard_test/src/secrets.h
