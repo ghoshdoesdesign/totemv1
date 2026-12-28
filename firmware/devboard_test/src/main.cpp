@@ -111,6 +111,8 @@ void setup() {
   Serial.begin(115200);
   delay(1500);
   pinMode(BUTTON_PIN, INPUT_PULLUP);
+  pinMode(MIC_PIN_GND, OUTPUT); digitalWrite(MIC_PIN_GND, LOW);     // stand-in ground for the microphone
+  pinMode(MIC_PIN_LR, OUTPUT); digitalWrite(MIC_PIN_LR, LOW);       // L/R low: the microphone uses the left slot
   Serial.println("\nTotem bulky prototype: hardware test");
   Serial.printf("Extra RAM (PSRAM): %s\n", psramFound() ? "found" : "NOT found");
   cam_ok = camera_begin(); mic_ok = mic_begin(); amp_ok = amp_begin();

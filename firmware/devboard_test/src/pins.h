@@ -32,4 +32,9 @@
 #define AMP_PIN_LRC   40
 #define AMP_PIN_DIN   39
 
+// The board has only one GND pin, and it goes to the amplifier. These two pins are driven low by the
+// firmware and stand in for ground on the microphone, which draws about 1.4 mA (INMP441).
+#define MIC_PIN_GND   21
+#define MIC_PIN_LR    47
+
 #define BUTTON_PIN    0     // the board's BOOT button

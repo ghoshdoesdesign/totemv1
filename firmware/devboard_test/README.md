@@ -12,8 +12,8 @@ PROPOSED until the camera test passes on the real board.
 | Module pin | Board pin |
 |---|---|
 | Microphone VDD | 3V3 |
-| Microphone GND | GND |
-| Microphone L/R | GND |
+| Microphone GND | 21 (driven low by the firmware; the board has one GND pin) |
+| Microphone L/R | 47 (driven low by the firmware) |
 | Microphone SCK | 1 |
 | Microphone WS | 2 |
 | Microphone SD | 42 |
