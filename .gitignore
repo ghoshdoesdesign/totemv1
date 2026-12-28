@@ -5,3 +5,4 @@ libastar.so
 totem.db
 server/data/
 .pytest_cache/
+.pio/
