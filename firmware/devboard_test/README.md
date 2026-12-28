@@ -3,8 +3,8 @@
 For the bought ESP32-S3-WROOM N16R8 camera board (OV3660), an INMP441 microphone and a MAX98357A
 amplifier. This is not the Totem board's firmware.
 
-**State: written, not compiled and not run.** The build tool's package site is blocked in the session that
-wrote it. The camera pin map in `src/pins.h` is the one commonly published for this board type and is
+**State: written, not compiled in the session that wrote it (the build tool's package site is blocked there).**
+It uses the ESP_I2S library of Arduino core 3.x; the first build on the owner's Mac failed on the older `driver/i2s.h`. The camera pin map in `src/pins.h` is the one commonly published for this board type and is
 PROPOSED until the camera test passes on the real board.
 
 ## Wiring (all with female-to-female jumper wires)

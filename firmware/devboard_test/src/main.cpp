@@ -7,7 +7,7 @@
 // Pressing the BOOT button does the same as "a".
 #include <Arduino.h>
 #include "esp_camera.h"
-#include "driver/i2s.h"
+#include "ESP_I2S.h"
 #include "pins.h"
 
 static const int SAMPLE_RATE = 16000;
@@ -49,18 +49,12 @@ static void camera_test() {
   esp_camera_fb_return(fb);
 }
 
+static I2SClass mic, amp;
+
 static bool mic_begin() {
-  i2s_config_t cfg = {};
-  cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
-  cfg.sample_rate = SAMPLE_RATE;
-  cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;      // INMP441 sends 24 bits in a 32-bit slot
-  cfg.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;       // L/R pin of the microphone to GND
-  cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
-  cfg.dma_buf_count = 4; cfg.dma_buf_len = 256;
-  i2s_pin_config_t pins = {};
-  pins.mck_io_num = I2S_PIN_NO_CHANGE; pins.bck_io_num = MIC_PIN_SCK; pins.ws_io_num = MIC_PIN_WS;
-  pins.data_out_num = I2S_PIN_NO_CHANGE; pins.data_in_num = MIC_PIN_SD;
-  if (i2s_driver_install(I2S_NUM_0, &cfg, 0, NULL) != ESP_OK || i2s_set_pin(I2S_NUM_0, &pins) != ESP_OK) {
+  mic.setPins(MIC_PIN_SCK, MIC_PIN_WS, -1, MIC_PIN_SD);
+  // INMP441 sends 24 bits in a 32-bit slot, on the left slot when its L/R pin is at GND
+  if (!mic.begin(I2S_MODE_STD, SAMPLE_RATE, I2S_DATA_BIT_WIDTH_32BIT, I2S_SLOT_MODE_MONO, I2S_STD_SLOT_LEFT)) {
     Serial.println("MIC     FAIL  could not start"); return false; }
   return true;
 }
@@ -69,11 +63,11 @@ static void mic_test() {
   if (!mic_ok) { Serial.println("MIC     FAIL  not started"); return; }
   Serial.println("MIC     listening for 3 seconds: talk or clap near the microphone");
   static int32_t buf[256];
-  size_t got; int32_t peak = 0; double sum = 0; uint32_t n = 0; bool all_same = true; int32_t first = 0;
-  i2s_read(I2S_NUM_0, buf, sizeof buf, &got, portMAX_DELAY);          // drop the start-up samples
+  int32_t peak = 0; double sum = 0; uint32_t n = 0; bool all_same = true; int32_t first = 0;
+  mic.readBytes((char *)buf, sizeof buf);                             // drop the start-up samples
   uint32_t t0 = millis();
   while (millis() - t0 < 3000) {
-    i2s_read(I2S_NUM_0, buf, sizeof buf, &got, portMAX_DELAY);
+    size_t got = mic.readBytes((char *)buf, sizeof buf);
     for (size_t i = 0; i < got / 4; i++) {
       int32_t v = buf[i] >> 8;                                        // 24-bit sample
       if (n == 0) first = v; else if (v != first) all_same = false;
@@ -82,23 +76,14 @@ static void mic_test() {
     }
   }
   double rms = n ? sqrt(sum / n) : 0;
+  if (n == 0) { Serial.println("MIC     FAIL  no samples arrived"); return; }
   if (all_same) { Serial.printf("MIC     FAIL  every sample is %d: check the SD, SCK and WS wires and power\n", (int)first); return; }
   Serial.printf("MIC     PASS  level %.0f, loudest %d (of 8388607). Quiet room: a few hundred; speech nearby: thousands\n", rms, (int)peak);
 }
 
 static bool amp_begin() {
-  i2s_config_t cfg = {};
-  cfg.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
-  cfg.sample_rate = SAMPLE_RATE;
-  cfg.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
-  cfg.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
-  cfg.communication_format = I2S_COMM_FORMAT_STAND_I2S;
-  cfg.dma_buf_count = 4; cfg.dma_buf_len = 256;
-  cfg.tx_desc_auto_clear = true;
-  i2s_pin_config_t pins = {};
-  pins.mck_io_num = I2S_PIN_NO_CHANGE; pins.bck_io_num = AMP_PIN_BCLK; pins.ws_io_num = AMP_PIN_LRC;
-  pins.data_out_num = AMP_PIN_DIN; pins.data_in_num = I2S_PIN_NO_CHANGE;
-  if (i2s_driver_install(I2S_NUM_1, &cfg, 0, NULL) != ESP_OK || i2s_set_pin(I2S_NUM_1, &pins) != ESP_OK) {
+  amp.setPins(AMP_PIN_BCLK, AMP_PIN_LRC, AMP_PIN_DIN);
+  if (!amp.begin(I2S_MODE_STD, SAMPLE_RATE, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO)) {
     Serial.println("SPEAKER FAIL  could not start"); return false; }
   return true;
 }
@@ -106,16 +91,17 @@ static bool amp_begin() {
 static void speaker_test() {
   if (!amp_ok) { Serial.println("SPEAKER FAIL  not started"); return; }
   static int16_t buf[512];                                            // 256 stereo frames
-  size_t wrote; float phase = 0; const float step = 2 * PI * 440.0f / SAMPLE_RATE;
+  float phase = 0; const float step = 2 * PI * 440.0f / SAMPLE_RATE;
   for (int block = 0; block < SAMPLE_RATE / 256; block++) {           // about 1 second
     for (int i = 0; i < 256; i++) {
       int16_t v = (int16_t)(sinf(phase) * 32767 * SPEAKER_LEVEL);
       phase += step; if (phase > 2 * PI) phase -= 2 * PI;
       buf[2 * i] = v; buf[2 * i + 1] = v;
     }
-    i2s_write(I2S_NUM_1, buf, sizeof buf, &wrote, portMAX_DELAY);
+    amp.write((const uint8_t *)buf, sizeof buf);
   }
-  i2s_zero_dma_buffer(I2S_NUM_1);
+  memset(buf, 0, sizeof buf);
+  for (int i = 0; i < 8; i++) amp.write((const uint8_t *)buf, sizeof buf);   // silence, so the tone does not repeat
   Serial.println("SPEAKER played a quiet tone for 1 second. Did you hear it? (The board cannot tell.)");
 }
 
